@@ -100,7 +100,7 @@
     },
     "set_page": {
       "name": "Set page",
-      "description": "Sets the current page. From page 1 the book moves to 'Currently reading', on the last page to 'Read'.",
+      "description": "Sets the current page. From page 1 the book moves to \"Currently reading\", on the last page to \"Read\".",
       "fields": {
         "book": {
           "name": "Book",
@@ -129,13 +129,13 @@
   },
   "exceptions": {
     "book_not_found": {
-      "message": "No book found for '{query}'."
+      "message": "No book found for \"{query}\"."
     },
     "book_ambiguous": {
-      "message": "Several books match '{query}'. Please be more specific or use the ISBN."
+      "message": "Several books match \"{query}\". Please be more specific or use the ISBN."
     },
     "book_exists": {
-      "message": "'{title}' is already in your library."
+      "message": "\"{title}\" is already in your library."
     },
     "isbn_not_found": {
       "message": "Open Library does not know ISBN {isbn}. Please also give a title."
