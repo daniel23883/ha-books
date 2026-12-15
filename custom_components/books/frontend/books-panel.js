@@ -13,10 +13,17 @@ const FORMATS = [
 ];
 const FORMAT_LABEL = Object.fromEntries(FORMATS.map((f) => [f.key, f.label]));
 const isAudio = (book) => book.format === "audiobook";
-const unitOf = (book) =>
-  isAudio(book)
-    ? { one: "Minute", many: "Minuten", short: "Min." }
-    : { one: "Seite", many: "Seiten", short: "S." };
+const hm = (min) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")} min`;
+const totalOf = (book) => (isAudio(book) ? book.duration_minutes : book.pages) || 0;
+const sizeText = (book) => (isAudio(book) ? (book.duration_minutes ? hm(book.duration_minutes) : "") : (book.pages ? `${book.pages} Seiten` : ""));
+const progressText = (book) => {
+  const total = totalOf(book);
+  const pct = Math.round(book.progress || 0);
+  if (isAudio(book)) {
+    return total ? `${hm(book.current_page)} von ${hm(total)} · ${pct} %` : (book.current_page ? hm(book.current_page) : "");
+  }
+  return total ? `Seite ${book.current_page} von ${total} · ${pct} %` : `Seite ${book.current_page}`;
+};
 const STATUS_WORDS = {
   text: { want_to_read: "Will lesen", reading: "Lese gerade", read: "Gelesen", abandoned: "Abgebrochen" },
   audio: { want_to_read: "Will hören", reading: "Höre gerade", read: "Gehört", abandoned: "Abgebrochen" },
@@ -64,7 +71,9 @@ const STYLE = `
     color: var(--app-header-text-color, var(--text-primary-color, #fff));
     position: sticky; top: 0; z-index: 2;
   }
-  .toolbar .title { flex: 1; font-size: 20px; }
+  .toolbar .title { flex: 1; font-size: 20px; display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+  .toolbar .ver { font-size: 11px; opacity: .8; }
+  .toolbar .logo { background: rgba(255,255,255,.92); border-radius: 10px; padding: 3px; flex: none; }
   .toolbar button { color: inherit; }
   main { max-width: 1200px; margin: 0 auto; padding: 16px; }
   button {
@@ -213,6 +222,16 @@ const STYLE = `
   }
   .spinner[hidden] { display: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .dur { gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .dur input[type=number] { width: 72px; flex: none; }
+  .candidates { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .candidate {
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left;
+    background: none; color: inherit; border: 1px solid var(--divider-color); border-radius: 8px; padding: 8px;
+  }
+  .candidate:hover { border-color: var(--primary-color); }
+  .candidate .muted { grid-column: 1; }
+  .candidate .len { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--primary-color); font-weight: 500; white-space: nowrap; }
   .scan { margin-top: 12px; padding: 12px; border-radius: 8px; border: 1px solid var(--divider-color); }
   .scan[hidden] { display: none; }
   .scanbox { position: relative; }
@@ -257,6 +276,18 @@ class BooksPanel extends HTMLElement {
 
   set panel(panel) {
     this._panel = panel;
+    this._updateHeader();
+  }
+
+  _updateHeader() {
+    const name = this._panel?.config?.name || "Bücherschaf";
+    const version = this._panel?.config?.version;
+    const nameEl = this.shadowRoot.getElementById("app-name");
+    if (!nameEl) return;
+    nameEl.textContent = name;
+    const verEl = this.shadowRoot.getElementById("app-ver");
+    verEl.textContent = version ? `Version ${version}` : "";
+    this.shadowRoot.querySelector(".logo").title = version ? `${name} ${version}` : name;
   }
 
   connectedCallback() {
@@ -305,7 +336,8 @@ class BooksPanel extends HTMLElement {
       <style>${STYLE}</style>
       <div class="toolbar">
         <ha-menu-button></ha-menu-button>
-        <div class="title">${esc(this._panel?.title || "Bücher")}</div>
+        <img class="logo" src="/books_static/logo.svg" alt="" width="36" height="36">
+        <div class="title"><span id="app-name"></span><span class="ver" id="app-ver"></span></div>
         <div class="seg" id="views">
           <button data-view="shelf" class="active">Regal</button>
           <button data-view="stats">Statistik</button>
@@ -320,6 +352,7 @@ class BooksPanel extends HTMLElement {
     const menu = this.shadowRoot.querySelector("ha-menu-button");
     menu.hass = this._hass;
     menu.narrow = this._narrow;
+    this._updateHeader();
     this.shadowRoot.getElementById("add").addEventListener("click", () => this._openAdd());
     this.shadowRoot.querySelectorAll("#views button").forEach((btn) =>
       btn.addEventListener("click", () => {
@@ -373,7 +406,7 @@ class BooksPanel extends HTMLElement {
     books.forEach((b) => {
       if (isAudio(b) && b.status === "read" && b.finished && new Date(b.finished).getFullYear() === (stats.year || new Date().getFullYear())) {
         audioYear.count++;
-        audioYear.minutes += b.pages || 0;
+        audioYear.minutes += b.duration_minutes || 0;
       }
     });
 
@@ -385,10 +418,8 @@ class BooksPanel extends HTMLElement {
             <div class="label">${isAudio(current) ? "Aktuelles Hörbuch" : "Aktuelles Buch"}</div>
             <div class="ttl">${esc(current.title)}</div>
             <div class="sub">${esc(current.author || "")}${current.format !== "paper" ? ` · ${FORMAT_LABEL[current.format]}` : ""}</div>
-            ${current.pages ? `
-              <div class="bar"><div style="width:${current.progress || 0}%"></div></div>
-              <div class="sub">${unitOf(current).one} ${current.current_page} von ${current.pages} · ${Math.round(current.progress || 0)} %</div>`
-              : `<div class="sub">${unitOf(current).one} ${current.current_page}</div>`}
+            ${totalOf(current) ? `<div class="bar"><div style="width:${current.progress || 0}%"></div></div>` : ""}
+            <div class="sub">${esc(progressText(current))}</div>
           </div>
         </div>`
       : `
@@ -499,7 +530,7 @@ class BooksPanel extends HTMLElement {
     );
 
     const pagesOf = (b) => (isAudio(b) ? 0 : b.pages || 0);
-    const minutesOf = (b) => (isAudio(b) ? b.pages || 0 : 0);
+    const minutesOf = (b) => (isAudio(b) ? b.duration_minutes || 0 : 0);
     const totalPages = scope.reduce((n, b) => n + pagesOf(b), 0);
     const totalMinutes = scope.reduce((n, b) => n + minutesOf(b), 0);
     const rated = scope.filter((b) => b.rating);
@@ -626,7 +657,9 @@ class BooksPanel extends HTMLElement {
     const book = this._book(id);
     if (!book) return;
     this._dialog = { type: "detail", id };
-    const max = book.pages || Math.max(book.current_page, 500);
+    const audio = isAudio(book);
+    const max = totalOf(book) || Math.max(book.current_page + (audio ? 300 : 0), audio ? 600 : 500);
+    const dur = book.duration_minutes || 0;
     const dlg = this._showDialog(`
       <h2>${esc(book.title)}</h2>
       <div class="detail">
@@ -634,7 +667,7 @@ class BooksPanel extends HTMLElement {
         <div>
           <div class="sub" style="margin-bottom:12px">
             ${esc(book.author || "Autor unbekannt")}
-            ${book.pages ? ` · ${book.pages} ${unitOf(book).many}` : ""}
+            ${sizeText(book) ? ` · ${sizeText(book)}` : ""}
             ${book.isbn ? ` · ISBN ${esc(book.isbn)}` : ""}
           </div>
           <div class="row two">
@@ -651,8 +684,18 @@ class BooksPanel extends HTMLElement {
               </select>
             </div>
           </div>
+          ${audio ? `
           <div class="field">
-            <label><span id="page-label">Aktuelle ${unitOf(book).one}</span> <span id="pct"></span></label>
+            <label>Dauer des Hörbuchs <span class="muted">(optional)</span></label>
+            <div class="row dur">
+              <input type="number" id="dur-h" min="0" max="999" placeholder="0" value="${dur ? Math.floor(dur / 60) : ""}"> <span>Std.</span>
+              <input type="number" id="dur-m" min="0" max="59" placeholder="0" value="${dur ? dur % 60 : ""}"> <span>Min.</span>
+              <button type="button" class="flat" id="dur-find">Bei Audible suchen</button>
+            </div>
+            <div class="candidates" id="dur-candidates"></div>
+          </div>` : ""}
+          <div class="field">
+            <label><span id="page-label">${audio ? "Bisher gehört (Minuten)" : "Aktuelle Seite"}</span> <span id="pct"></span></label>
             <div class="row">
               <input type="range" id="page-range" min="0" max="${max}" value="${book.current_page}">
               <input type="number" id="page-num" min="0" max="${max}" value="${book.current_page}">
@@ -666,6 +709,13 @@ class BooksPanel extends HTMLElement {
             <label>Notizen</label>
             <textarea id="notes" placeholder="Gedanken, Zitate, Empfehlung von …">${esc(book.notes || "")}</textarea>
           </div>
+          <div class="field">
+            <label>Cover-Link <span class="muted">(optional, https://…)</span></label>
+            <div class="row">
+              <input type="text" id="cover-url" placeholder="https://…" value="${esc(book.cover_url || "")}">
+              <button type="button" class="flat" id="cover-clear" ${book.cover_url ? "" : "hidden"}>Entfernen</button>
+            </div>
+          </div>
           <div class="muted" id="dates"></div>
         </div>
       </div>
@@ -678,11 +728,13 @@ class BooksPanel extends HTMLElement {
 
     const range = dlg.querySelector("#page-range");
     const num = dlg.querySelector("#page-num");
+    dlg.dataset.format = book.format;
     const showPct = (page) => {
       const b = this._book(id);
-      dlg.querySelector("#pct").textContent = b?.pages
-        ? `(${Math.round((Math.min(page, b.pages) / b.pages) * 100)} %)`
-        : "";
+      const total = b ? totalOf(b) : 0;
+      dlg.querySelector("#pct").textContent = total
+        ? `(${Math.round((Math.min(page, total) / total) * 100)} %${isAudio(b) ? `, ${hm(+page)}` : ""})`
+        : (b && isAudio(b) && page ? `(${hm(+page)})` : "");
     };
     showPct(book.current_page);
     range.addEventListener("input", () => { num.value = range.value; showPct(+range.value); });
@@ -690,6 +742,54 @@ class BooksPanel extends HTMLElement {
     const savePage = () => this._update(id, { page: Math.max(0, parseInt(num.value || "0", 10)) });
     range.addEventListener("change", savePage);
     num.addEventListener("change", savePage);
+
+    // Dauer (Hörbuch)
+    const durH = dlg.querySelector("#dur-h");
+    const durM = dlg.querySelector("#dur-m");
+    const saveDuration = () => {
+      const minutes = Math.max(0, parseInt(durH.value || "0", 10)) * 60 + Math.min(59, Math.max(0, parseInt(durM.value || "0", 10)));
+      this._update(id, { duration: minutes });
+    };
+    durH?.addEventListener("change", saveDuration);
+    durM?.addEventListener("change", saveDuration);
+    dlg.querySelector("#dur-find")?.addEventListener("click", async () => {
+      const box = dlg.querySelector("#dur-candidates");
+      const b = this._book(id);
+      box.innerHTML = `<div class="muted">Suche bei Audible …</div>`;
+      try {
+        const { results } = await this._ws({ type: "books/audio_search", title: b.title, author: b.author || null });
+        if (!results.length) {
+          box.innerHTML = `<div class="muted">Bei Audible nichts Passendes gefunden. Trag die Dauer von Hand ein.</div>`;
+          return;
+        }
+        box.innerHTML = results.map((r, i) => `
+          <button type="button" class="candidate" data-i="${i}">
+            <span class="ttl">${esc(r.title)}</span>
+            <span class="muted">${esc([r.author, r.narrators ? `Sprecher: ${r.narrators}` : "", r.year, r.abridged ? "gekürzt" : ""].filter(Boolean).join(" · "))}</span>
+            <span class="len">${hm(r.minutes)}</span>
+          </button>`).join("");
+        box.querySelectorAll(".candidate").forEach((el) =>
+          el.addEventListener("click", () => {
+            const r = results[+el.dataset.i];
+            durH.value = Math.floor(r.minutes / 60);
+            durM.value = r.minutes % 60;
+            saveDuration();
+            box.innerHTML = `<div class="ok">Dauer ${hm(r.minutes)} übernommen.</div>`;
+          })
+        );
+      } catch (err) {
+        box.innerHTML = `<div class="error">${esc(err.message || String(err))}</div>`;
+      }
+    });
+
+    // Cover-Link
+    const coverInput = dlg.querySelector("#cover-url");
+    const saveCover = (value) => {
+      const v = value.trim();
+      if (v !== (this._book(id)?.cover_url || "")) this._update(id, { cover_url: v });
+    };
+    coverInput.addEventListener("change", () => saveCover(coverInput.value));
+    dlg.querySelector("#cover-clear").addEventListener("click", () => { coverInput.value = ""; saveCover(""); });
 
     dlg.querySelector("#status").addEventListener("change", (ev) =>
       this._update(id, { status: ev.target.value })
@@ -719,6 +819,19 @@ class BooksPanel extends HTMLElement {
     if (!dlg) return;
     if (!book) { this._closeDialog(); return; }
 
+    if (dlg.dataset.format && dlg.dataset.format !== book.format) {
+      this._openDetail(book.id);
+      return;
+    }
+    const coverImg = dlg.querySelector(".detail .cover");
+    if (coverImg && coverImg.dataset.url !== (book.cover_url || "")) {
+      coverImg.dataset.url = book.cover_url || "";
+      coverImg.innerHTML = book.cover_url ? `<img src="${esc(book.cover_url)}" alt="">` : `<div class="ph" style="height:100%">${esc(book.title)}</div>`;
+      const clear = dlg.querySelector("#cover-clear");
+      if (clear) clear.hidden = !book.cover_url;
+      const input = dlg.querySelector("#cover-url");
+      if (input && this.shadowRoot.activeElement !== input) input.value = book.cover_url || "";
+    }
     const starsEl = dlg.querySelector("#stars");
     starsEl.innerHTML = [1, 2, 3, 4, 5].map((n) =>
       `<button class="${book.rating && n <= book.rating ? "" : "off"}" data-n="${n}" title="${n} Sterne">★</button>`
@@ -734,13 +847,18 @@ class BooksPanel extends HTMLElement {
     const format = dlg.querySelector("#format");
     if (format && this.shadowRoot.activeElement !== format) format.value = book.format;
     status?.querySelectorAll("option").forEach((o) => { o.textContent = statusLabel(o.value, book.format); });
-    const pageLabel = dlg.querySelector("#page-label");
-    if (pageLabel) pageLabel.textContent = `Aktuelle ${unitOf(book).one}`;
+
     const range = dlg.querySelector("#page-range");
     const num = dlg.querySelector("#page-num");
     if (range && this.shadowRoot.activeElement !== range && this.shadowRoot.activeElement !== num) {
       range.value = book.current_page;
       num.value = book.current_page;
+    }
+    const durNow = dlg.querySelector("#dur-h");
+    if (durNow && this.shadowRoot.activeElement !== durNow && this.shadowRoot.activeElement !== dlg.querySelector("#dur-m")) {
+      const d = book.duration_minutes || 0;
+      durNow.value = d ? Math.floor(d / 60) : "";
+      dlg.querySelector("#dur-m").value = d ? d % 60 : "";
     }
     const parts = [`Hinzugefügt am ${formatDate(book.added)}`];
     if (book.started) parts.push(`begonnen am ${formatDate(book.started)}`);
@@ -798,6 +916,12 @@ class BooksPanel extends HTMLElement {
       </div>
       <div class="muted" id="hint">Die Suche startet beim Tippen. Ein Klick auf ein Buch fügt es hinzu.</div>
       <div class="results" id="results"></div>
+      <div class="row dur" id="add-dur" hidden>
+        <label class="muted">Dauer</label>
+        <input type="number" id="add-dur-h" min="0" max="999" placeholder="0"> <span>Std.</span>
+        <input type="number" id="add-dur-m" min="0" max="59" placeholder="0"> <span>Min.</span>
+        <span class="muted">leer = bei Audible suchen</span>
+      </div>
       <div class="actions">
         <div class="row" style="flex:1; min-width:200px">
           <label class="muted" for="target" style="white-space:nowrap">Liste</label>
@@ -916,7 +1040,9 @@ class BooksPanel extends HTMLElement {
       const fmtNow = dlg.querySelector("#fmt").value;
       dlg.querySelectorAll("#target option").forEach((o) => { o.textContent = statusLabel(o.value, fmtNow); });
     };
-    dlg.querySelector("#fmt").addEventListener("change", () => { relabel(); renderResults(); });
+    const showDur = () => { dlg.querySelector("#add-dur").hidden = dlg.querySelector("#fmt").value !== "audiobook"; };
+    showDur();
+    dlg.querySelector("#fmt").addEventListener("change", () => { relabel(); showDur(); renderResults(); });
     dlg.querySelectorAll(".chip[data-lang]").forEach((chip) =>
       chip.addEventListener("click", () => {
         this._lang = chip.dataset.lang;
@@ -929,13 +1055,24 @@ class BooksPanel extends HTMLElement {
       const status = dlg.querySelector("#target").value;
       const format = dlg.querySelector("#fmt").value;
       this._lastFormat = format;
-      if (format === "audiobook") delete data.pages;
+      if (format === "audiobook") {
+        delete data.pages;
+        const minutes = (parseInt(dlg.querySelector("#add-dur-h").value || "0", 10) * 60) + parseInt(dlg.querySelector("#add-dur-m").value || "0", 10);
+        if (minutes > 0) data.duration = minutes;
+      }
       errEl.textContent = "";
       try {
-        await this._ws({ type: "books/add", status, format, ...data });
+        const res = await this._ws({ type: "books/add", status, format, ...data });
         this._tab = status;
         this._tabChosen = true;
-        okEl.textContent = `„${label}“ wurde zu „${statusLabel(status, format)}“ hinzugefügt.`;
+        let note = "";
+        if (format === "audiobook") {
+          const d = res.book?.duration_minutes;
+          note = res.duration_source === "audible" ? ` Dauer ${hm(d)} von Audible übernommen.`
+            : res.duration_source === "manual" ? ` Dauer ${hm(d)}.`
+            : " Keine Dauer gefunden, du kannst sie in den Details eintragen.";
+        }
+        okEl.textContent = `„${label}“ wurde zu „${statusLabel(status, format)}“ hinzugefügt.${note}`;
         this._renderMain();
         return true;
       } catch (err) {

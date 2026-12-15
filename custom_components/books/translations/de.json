@@ -2,15 +2,15 @@
   "config": {
     "step": {
       "user": {
-        "title": "Bücher einrichten",
-        "description": "Verwalte deine Leselisten, deinen Lesefortschritt und deine Lesestatistik. Buchdaten kommen von Google Books/Open Library.",
+        "title": "Bücherschaf einrichten",
+        "description": "Verwalte deine Leselisten, deinen Lesefortschritt und deine Lesestatistik. Buchdaten kommen von Google Books und Open Library.",
         "data": {
           "name": "Name"
         }
       }
     },
     "abort": {
-      "single_instance_allowed": "Die Bücher-Integration ist bereits eingerichtet."
+      "single_instance_allowed": "Bücherschaf ist bereits eingerichtet."
     }
   },
   "entity": {
@@ -63,7 +63,7 @@
   "services": {
     "add_book": {
       "name": "Buch hinzufügen",
-      "description": "Fügt ein Buch per ISBN oder Titel hinzu. Autor, Seitenzahl und Cover kommen von Google Books/Open Library.",
+      "description": "Fügt ein Buch per ISBN oder Titel hinzu. Autor, Seitenzahl und Cover kommen von Google Books und Open Library.",
       "fields": {
         "isbn": {
           "name": "ISBN",
@@ -75,23 +75,27 @@
         },
         "author": {
           "name": "Autor",
-          "description": "Überschreibt den Autor von Google Books/Open Library."
+          "description": "Überschreibt den Autor von Google Books und Open Library."
         },
         "pages": {
           "name": "Seiten",
-          "description": "Überschreibt die Seitenzahl von Google Books/Open Library."
+          "description": "Überschreibt die Seitenzahl von Google Books und Open Library."
         },
         "status": {
           "name": "Liste",
           "description": "In welche Liste das Buch kommt."
         },
         "lookup": {
-          "name": "Bei Google Books/Open Library suchen",
+          "name": "Bei Google Books und Open Library suchen",
           "description": "Metadaten automatisch ergänzen."
         },
         "format": {
           "name": "Format",
           "description": "Papierbuch, E-Book oder Hörbuch."
+        },
+        "duration_minutes": {
+          "name": "Dauer (Minuten)",
+          "description": "Nur für Hörbücher. Ohne Angabe wird die Dauer bei Audible gesucht."
         }
       }
     },
@@ -163,7 +167,7 @@
       "message": "„{title}“ ist schon in deiner Bibliothek."
     },
     "isbn_not_found": {
-      "message": "Google Books/Open Library kennt die ISBN {isbn} nicht. Gib zusätzlich einen Titel an."
+      "message": "Google Books und Open Library kennt die ISBN {isbn} nicht. Gib zusätzlich einen Titel an."
     },
     "invalid_rating": {
       "message": "Die Bewertung muss zwischen 1 und 5 liegen."
@@ -172,7 +176,7 @@
       "message": "Bitte einen Titel oder eine ISBN eingeben."
     },
     "not_loaded": {
-      "message": "Die Bücher-Integration ist nicht geladen."
+      "message": "Bücherschaf ist nicht geladen."
     },
     "invalid_format": {
       "message": "Das Format muss Papierbuch, E-Book oder Hörbuch sein."

@@ -12,10 +12,10 @@ from custom_components.books.const import (
     OPEN_LIBRARY_SEARCH_URL,
 )
 
-WANT = "todo.bucher_will_lesen"
-READING = "todo.bucher_lese_gerade"
-READ = "todo.bucher_gelesen"
-ABANDONED = "todo.bucher_abgebrochen"
+WANT = "todo.bucherschaf_will_lesen"
+READING = "todo.bucherschaf_lese_gerade"
+READ = "todo.bucherschaf_gelesen"
+ABANDONED = "todo.bucherschaf_abgebrochen"
 
 
 async def items(hass, entity_id):
@@ -73,9 +73,9 @@ async def test_full_reading_cycle(hass, setup_entry, mock_sources):
     await hass.async_block_till_done()
     assert hass.states.get(WANT).state == "0"
     assert hass.states.get(READING).state == "1"
-    assert hass.states.get("sensor.bucher_aktuelles_buch").state == "Der Hobbit"
+    assert hass.states.get("sensor.bucherschaf_aktuelles_buch").state == "Der Hobbit"
     assert (
-        hass.states.get("sensor.bucher_aktuelles_buch").attributes["entity_picture"]
+        hass.states.get("sensor.bucherschaf_aktuelles_buch").attributes["entity_picture"]
         == book["cover_url"]
     )
 
@@ -84,8 +84,8 @@ async def test_full_reading_cycle(hass, setup_entry, mock_sources):
         DOMAIN, "set_page", {"book": "hobbit", "page": 75}, blocking=True
     )
     await hass.async_block_till_done()
-    assert float(hass.states.get("sensor.bucher_lesefortschritt").state) == 25.0
-    assert hass.states.get("sensor.bucher_seiten_gesamt").state == "75"
+    assert float(hass.states.get("sensor.bucherschaf_lesefortschritt").state) == 25.0
+    assert hass.states.get("sensor.bucherschaf_seiten_gesamt").state == "75"
     reading_items = await items(hass, READING)
     assert "Seite 75 von 300 (25 %)" in reading_items[0]["description"]
 
@@ -97,9 +97,9 @@ async def test_full_reading_cycle(hass, setup_entry, mock_sources):
     assert hass.states.get(READ).state == "0"  # erledigte zählen nicht
     read_items = await items(hass, READ)
     assert read_items[0]["status"] == "completed"
-    assert hass.states.get("sensor.bucher_bucher_dieses_jahr").state == "1"
-    assert hass.states.get("sensor.bucher_seiten_gesamt").state == "300"
-    assert hass.states.get("sensor.bucher_aktuelles_buch").state == "unknown"
+    assert hass.states.get("sensor.bucherschaf_bucher_dieses_jahr").state == "1"
+    assert hass.states.get("sensor.bucherschaf_seiten_gesamt").state == "300"
+    assert hass.states.get("sensor.bucherschaf_aktuelles_buch").state == "unknown"
 
     # Bewerten
     await hass.services.async_call(
@@ -116,7 +116,7 @@ async def test_full_reading_cycle(hass, setup_entry, mock_sources):
     )
     await hass.async_block_till_done()
     assert hass.states.get(READING).state == "1"
-    assert hass.states.get("sensor.bucher_bucher_dieses_jahr").state == "0"
+    assert hass.states.get("sensor.bucherschaf_bucher_dieses_jahr").state == "0"
 
     # Abbrechen per Service, Löschen über To-do
     await hass.services.async_call(
@@ -203,16 +203,16 @@ async def test_formats(hass, setup_entry, mock_sources):
         DOMAIN, "set_page", {"book": "Der Hobbit", "page": 90}, blocking=True
     )
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.bucher_seiten_gesamt").state == "0"
+    assert hass.states.get("sensor.bucherschaf_seiten_gesamt").state == "0"
     reading = await items(hass, READING)
     assert "Hörbuch" in reading[0]["description"]
-    assert "Minute 90" in reading[0]["description"]
+    assert "1 h 30 min von 10 h 50 min" in reading[0]["description"]
 
     await hass.services.async_call(
         DOMAIN, "set_format", {"book": "Der Hobbit", "format": "ebook"}, blocking=True
     )
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.bucher_seiten_gesamt").state == "90"
+    assert hass.states.get("sensor.bucherschaf_seiten_gesamt").state == "90"
     reading = await items(hass, READING)
     assert "E-Book" in reading[0]["description"]
 

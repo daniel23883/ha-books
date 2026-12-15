@@ -2,15 +2,15 @@
   "config": {
     "step": {
       "user": {
-        "title": "Set up books",
-        "description": "Manage your reading lists, progress and statistics. Book data comes from Google Books/Open Library.",
+        "title": "Set up Bücherschaf",
+        "description": "Manage your reading lists, progress and statistics. Book data comes from Google Books and Open Library.",
         "data": {
           "name": "Name"
         }
       }
     },
     "abort": {
-      "single_instance_allowed": "Books is already configured."
+      "single_instance_allowed": "Bücherschaf is already configured."
     }
   },
   "entity": {
@@ -63,7 +63,7 @@
   "services": {
     "add_book": {
       "name": "Add book",
-      "description": "Adds a book by ISBN or title. Author, page count and cover come from Google Books/Open Library.",
+      "description": "Adds a book by ISBN or title. Author, page count and cover come from Google Books and Open Library.",
       "fields": {
         "isbn": {
           "name": "ISBN",
@@ -75,23 +75,27 @@
         },
         "author": {
           "name": "Author",
-          "description": "Overrides the author from Google Books/Open Library."
+          "description": "Overrides the author from Google Books and Open Library."
         },
         "pages": {
           "name": "Pages",
-          "description": "Overrides the page count from Google Books/Open Library."
+          "description": "Overrides the page count from Google Books and Open Library."
         },
         "status": {
           "name": "List",
           "description": "Which list the book goes to."
         },
         "lookup": {
-          "name": "Look up on Google Books/Open Library",
+          "name": "Look up on Google Books and Open Library",
           "description": "Fill in metadata automatically."
         },
         "format": {
           "name": "Format",
           "description": "Paper book, e-book or audiobook."
+        },
+        "duration_minutes": {
+          "name": "Duration (minutes)",
+          "description": "Audiobooks only. If empty, the duration is looked up on Audible."
         }
       }
     },
@@ -163,7 +167,7 @@
       "message": "\"{title}\" is already in your library."
     },
     "isbn_not_found": {
-      "message": "Google Books/Open Library does not know ISBN {isbn}. Please also give a title."
+      "message": "Google Books and Open Library does not know ISBN {isbn}. Please also give a title."
     },
     "invalid_rating": {
       "message": "The rating must be between 1 and 5."
@@ -172,7 +176,7 @@
       "message": "Please enter a title or an ISBN."
     },
     "not_loaded": {
-      "message": "The books integration is not loaded."
+      "message": "Bücherschaf is not loaded."
     },
     "invalid_format": {
       "message": "The format must be paper, ebook or audiobook."

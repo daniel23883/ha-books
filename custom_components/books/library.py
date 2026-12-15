@@ -50,15 +50,30 @@ class Book:
     status_changed: str | None = None
     notes: str = ""
     format: str = FORMAT_PAPER
+    duration_minutes: int | None = None
+
+    @property
+    def total(self) -> int | None:
+        """Gesamtumfang: Seiten, bei Hörbüchern die Dauer in Minuten."""
+        return self.duration_minutes if self.format == FORMAT_AUDIOBOOK else self.pages
 
     @property
     def progress(self) -> float | None:
         """Lesefortschritt in Prozent."""
         if self.status == STATUS_READ:
             return 100.0
-        if not self.pages:
+        if not self.total:
             return None
-        return round(min(self.current_page, self.pages) / self.pages * 100, 1)
+        return round(min(self.current_page, self.total) / self.total * 100, 1)
+
+    @property
+    def minutes_listened(self) -> int:
+        """Gehörte Minuten (nur Hörbücher)."""
+        if self.format != FORMAT_AUDIOBOOK:
+            return 0
+        if self.status == STATUS_READ:
+            return self.duration_minutes or self.current_page
+        return self.current_page
 
     @property
     def pages_read(self) -> int:
@@ -110,6 +125,10 @@ class BookLibrary:
             raw["id"]: Book(**{k: v for k, v in raw.items() if k in known})
             for raw in data.get("books", [])
         }
+        # Älterer Stand: Hörbücher hatten die Dauer in "pages".
+        for book in self._books.values():
+            if book.format == FORMAT_AUDIOBOOK and book.pages and not book.duration_minutes:
+                book.duration_minutes, book.pages = book.pages, None
 
     @callback
     def _changed(self) -> None:
@@ -177,6 +196,7 @@ class BookLibrary:
         pages: int | None = None,
         cover_url: str | None = None,
         format: str = FORMAT_PAPER,  # noqa: A002
+        duration_minutes: int | None = None,
     ) -> Book:
         """Ein Buch hinzufügen."""
         if isbn:
@@ -201,6 +221,7 @@ class BookLibrary:
             pages=pages,
             cover_url=cover_url,
             format=format,
+            duration_minutes=duration_minutes or None,
         )
         self._apply_status(book, status, initial=True)
         self._books[book.id] = book
@@ -227,12 +248,12 @@ class BookLibrary:
         """Aktuelle Seite eintragen."""
         if page < 0:
             raise ServiceValidationError("Die Seite darf nicht negativ sein.")
-        if book.pages and page > book.pages:
-            page = book.pages
+        if book.total and page > book.total:
+            page = book.total
         book.current_page = page
         if book.status != STATUS_READING and page > 0 and book.status != STATUS_READ:
             self._apply_status(book, STATUS_READING)
-        if book.pages and page >= book.pages:
+        if book.total and page >= book.total:
             self._apply_status(book, STATUS_READ)
         self._changed()
 
@@ -265,8 +286,13 @@ class BookLibrary:
         author: str | None = None,
         pages: int | None = None,
         notes: str | None = None,
+        duration_minutes: int | None = None,
+        cover_url: str | None = None,
     ) -> None:
-        """Titel, Autor, Seitenzahl oder Notizen ändern."""
+        """Titel, Autor, Seitenzahl, Dauer, Cover-Link oder Notizen ändern.
+
+        Bei pages, duration_minutes und cover_url löscht 0 bzw. "" den Wert.
+        """
         if title:
             book.title = title
         if author is not None:
@@ -275,6 +301,12 @@ class BookLibrary:
             book.pages = pages or None
             if book.pages and book.current_page > book.pages:
                 book.current_page = book.pages
+        if duration_minutes is not None:
+            book.duration_minutes = duration_minutes or None
+            if book.duration_minutes and book.format == FORMAT_AUDIOBOOK:
+                book.current_page = min(book.current_page, book.duration_minutes)
+        if cover_url is not None:
+            book.cover_url = cover_url or None
         if notes is not None:
             book.notes = notes
         self._changed()
@@ -291,8 +323,8 @@ class BookLibrary:
             book.finished = now
             if not book.started:
                 book.started = now
-            if book.pages:
-                book.current_page = book.pages
+            if book.total:
+                book.current_page = book.total
         elif book.finished and status != STATUS_READ:
             book.finished = None
 

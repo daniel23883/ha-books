@@ -20,10 +20,12 @@ from homeassistant.core import (
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .const import (
     ATTR_AUTHOR,
     ATTR_BOOK,
+    ATTR_DURATION,
     ATTR_FORMAT,
     ATTR_ISBN,
     ATTR_LOOKUP,
@@ -46,6 +48,7 @@ from .const import (
     STATUSES,
 )
 from .library import Book, BookLibrary, get_library
+from .audible import async_best_runtime
 from .search import SearchError, async_lookup
 from .websocket_api import async_setup as async_setup_websocket
 
@@ -58,7 +61,8 @@ PANEL_URL_PATH = "books"
 PANEL_COMPONENT = "books-panel"
 STATIC_URL = "/books_static"
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-VERSION = "0.6.0"
+APP_NAME = "Bücherschaf"
+LEGACY_TITLE = "Bücher"
 
 type BooksConfigEntry = ConfigEntry[BookLibrary]
 
@@ -71,6 +75,7 @@ ADD_BOOK_SCHEMA = vol.All(
             vol.Optional(ATTR_PAGES): vol.All(vol.Coerce(int), vol.Range(min=1)),
             vol.Optional(ATTR_STATUS, default=STATUS_WANT): vol.In(STATUSES),
             vol.Optional(ATTR_FORMAT, default=FORMAT_PAPER): vol.In(FORMATS),
+            vol.Optional(ATTR_DURATION): vol.All(vol.Coerce(int), vol.Range(min=1)),
             vol.Optional(ATTR_LOOKUP, default=True): cv.boolean,
         }
     ),
@@ -115,6 +120,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             pages=call.data.get(ATTR_PAGES),
             status=call.data[ATTR_STATUS],
             format=call.data[ATTR_FORMAT],
+            duration_minutes=call.data.get(ATTR_DURATION),
             lookup=call.data[ATTR_LOOKUP],
         )
         return {"book": book.as_dict()}
@@ -164,17 +170,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> boo
     await library.async_load()
     library.google_api_key = entry.options.get(CONF_GOOGLE_API_KEY) or None
     entry.runtime_data = library
+    if entry.title == LEGACY_TITLE:
+        hass.config_entries.async_update_entry(entry, title=APP_NAME)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if hass.http is not None and PANEL_URL_PATH not in hass.data.get(
         frontend.DATA_PANELS, {}
     ):
+        # Die Versionsnummer kommt aus der manifest.json.
+        version = str((await async_get_integration(hass, DOMAIN)).version)
         await panel_custom.async_register_panel(
             hass,
             frontend_url_path=PANEL_URL_PATH,
             webcomponent_name=PANEL_COMPONENT,
-            sidebar_title=entry.title,
-            sidebar_icon="mdi:bookshelf",
-            module_url=f"{STATIC_URL}/books-panel.js?v={VERSION}",
+            sidebar_title=APP_NAME,
+            sidebar_icon="mdi:sheep",
+            module_url=f"{STATIC_URL}/books-panel.js?v={version}",
+            config={"version": version, "name": APP_NAME},
             require_admin=False,
         )
     return True
@@ -197,6 +208,7 @@ async def async_add_book(
     pages: int | None = None,
     status: str = STATUS_WANT,
     format: str = FORMAT_PAPER,  # noqa: A002
+    duration_minutes: int | None = None,
     lookup: bool = True,
 ) -> Book:
     """Buch anlegen und dabei Metadaten von Open Library ergänzen."""
@@ -217,19 +229,28 @@ async def async_add_book(
         )
 
     # Ein ausdrücklich angegebener Titel zusammen mit einer ISBN gewinnt;
-    # bei reiner Titelsuche wird die korrekte Schreibweise von Open Library genommen.
+    # bei reiner Titelsuche wird die korrekte Schreibweise der Quelle genommen.
     if info and not (title and isbn):
         final_title = info.title
     else:
         final_title = title or (info.title if info else "")
+    final_author = author or (info.author if info else None)
+
+    # Hörbuch: Laufzeit bei Audible suchen, wenn keine angegeben wurde.
+    if format == FORMAT_AUDIOBOOK and not duration_minutes and lookup:
+        audio = await async_best_runtime(hass, final_title, final_author)
+        if audio:
+            duration_minutes = audio.minutes
+
     return library.add(
         title=final_title,
         status=status,
-        author=author or (info.author if info else None),
+        author=final_author,
         isbn=isbn or (info.isbn if info else None),
         # Bei Hörbüchern sind Seitenzahlen aus der Suche bedeutungslos.
         pages=pages
         or (info.pages if info and format != FORMAT_AUDIOBOOK else None),
         cover_url=info.cover_url if info else None,
         format=format,
+        duration_minutes=duration_minutes,
     )

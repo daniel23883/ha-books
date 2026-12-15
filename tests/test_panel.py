@@ -21,13 +21,13 @@ RESULTS = {
 async def test_panel_registered(hass, setup_entry, hass_client):
     panels = hass.data[frontend.DATA_PANELS]
     assert "books" in panels
-    assert panels["books"].sidebar_title == "Bücher"
+    assert panels["books"].sidebar_title == "Bücherschaf"
     client = await hass_client()
     resp = await client.get("/books_static/books-panel.js")
     assert resp.status == 200
     assert "customElements.define(\"books-panel\"" in await resp.text()
 
-    for name in ("scanner.js", "zxing.min.js"):
+    for name in ("scanner.js", "zxing.min.js", "logo.svg"):
         resp = await client.get(f"/books_static/{name}")
         assert resp.status == 200, name
 
@@ -85,7 +85,7 @@ async def test_websocket_flow(hass, setup_entry, hass_ws_client, aioclient_mock)
     assert book["rating"] == 5
     assert book["notes"] == "Großartig"
     await hass.async_block_till_done()
-    assert float(hass.states.get("sensor.bucher_lesefortschritt").state) == 50.0
+    assert float(hass.states.get("sensor.bucherschaf_lesefortschritt").state) == 50.0
 
     await ws.send_json(
         {"id": 5, "type": "books/update", "book_id": book_id, "status": "read"}

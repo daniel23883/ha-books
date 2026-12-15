@@ -36,6 +36,13 @@ add_book:
             - paper
             - ebook
             - audiobook
+    duration_minutes:
+      selector:
+        number:
+          min: 1
+          max: 6000
+          unit_of_measurement: min
+          mode: box
     lookup:
       default: true
       selector:

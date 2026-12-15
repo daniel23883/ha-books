@@ -17,7 +17,7 @@ from homeassistant.core import callback
 
 from .const import CONF_GOOGLE_API_KEY, DOMAIN
 
-DEFAULT_NAME = "Bücher"
+DEFAULT_NAME = "Bücherschaf"
 
 
 class BooksConfigFlow(ConfigFlow, domain=DOMAIN):

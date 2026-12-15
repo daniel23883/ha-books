@@ -1,6 +1,6 @@
-# Bücher für Home Assistant
+# Bücherschaf für Home Assistant
 
-Verwalte deine Bücher direkt in Home Assistant: vier Leselisten, Lesefortschritt,
+**Bücherschaf** verwaltet deine Bücher direkt in Home Assistant: vier Leselisten, Lesefortschritt,
 Bewertungen und eine kleine Lesestatistik. Autor, Seitenzahl und Cover kommen
 automatisch von [Google Books](https://books.google.com) und [Open Library](https://openlibrary.org), deutsche Ausgaben zuerst. Alle Daten bleiben lokal
 in Home Assistant gespeichert.
@@ -8,10 +8,14 @@ in Home Assistant gespeichert.
 ## Funktionen
 
 - **Barcode-Scan:** ISBN-Strichcode mit der Kamera lesen (live oder per Foto).
+- **Hörbuch-Dauer:** Bei Hörbüchern wird die Laufzeit bei Audible (deutscher Marktplatz) gesucht und
+  eingetragen, oder du gibst sie von Hand ein. Fortschritt und Statistik nutzen die Dauer.
+- **Deutsche Cover:** Für deutsche Ausgaben wird, wenn vorhanden, das Cover der Deutschen
+  Nationalbibliothek genommen. Du kannst in den Details auch einen eigenen Cover-Link eintragen.
 - **Format pro Buch:** Papierbuch, E-Book oder Hörbuch (bei Hörbüchern zählt der Fortschritt in Minuten).
 - **Lesestatistik** im Panel: Bücher und Seiten pro Monat oder Jahr, Ø Bewertung, Ø Lesedauer,
   Verteilung nach Format und Bewertung, filterbar nach Jahr und Format.
-- **Eigener Menüpunkt „Bücher“ in der Seitenleiste** mit Regalansicht, Cover-Kacheln,
+- **Eigener Menüpunkt „Bücherschaf“ in der Seitenleiste** mit Regalansicht, Cover-Kacheln,
   Suche mit Trefferliste und Buchdetails (Status, Seite, Sterne, Notizen).
 - **Einrichtung über die Oberfläche**, ganz ohne YAML.
 - **Vier Listen als To-do-Listen:** „Will lesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“.
@@ -25,8 +29,8 @@ in Home Assistant gespeichert.
 
 1. HACS öffnen, oben rechts **⋮ → Benutzerdefinierte Repositories**.
 2. `https://github.com/daniel23883/ha-books` eintragen, Kategorie **Integration**.
-3. „Bücher“ herunterladen und Home Assistant neu starten.
-4. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bücher**.
+3. „Bücherschaf“ herunterladen und Home Assistant neu starten.
+4. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bücherschaf**.
 
 > HACS kann nur öffentliche Repositories installieren.
 
@@ -37,7 +41,7 @@ und neu starten.
 
 ### Panel in der Seitenleiste
 
-Nach der Einrichtung erscheint links der Menüpunkt **Bücher**:
+Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Panel stehen Logo, Name und die installierte Version:
 
 - **Oben** siehst du das aktuelle Buch mit Fortschrittsbalken, die Bücher und Seiten
   dieses Jahres und alle gelesenen Seiten.
@@ -61,6 +65,10 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücher**:
   stattdessen die Kamera-App, und das Foto vom Strichcode wird ausgewertet. Alles läuft im
   Browser, es werden keine Bilder hochgeladen. Wird der Code nicht erkannt, kannst du die ISBN
   einfach eintippen.
+- **Hörbücher:** Beim Hinzufügen erscheint das Feld „Dauer“. Leer gelassen sucht Bücherschaf die
+  Laufzeit bei Audible. In den Details kannst du die Dauer ändern oder bei Audible zwischen
+  mehreren Fassungen wählen (zum Beispiel gekürzt oder ungekürzt). Findet sich nichts,
+  bleibt das Feld leer und du kannst es von Hand füllen.
 - **Ein Klick auf ein Buch** öffnet die Details: Liste und Format wechseln, Seite per Schieberegler,
   1 bis 5 Sterne, Notizen, Löschen.
 
@@ -90,6 +98,7 @@ data:
   isbn: "978-3-423-71592-8"
   status: want_to_read   # want_to_read | reading | read | abandoned
   format: ebook          # paper | ebook | audiobook (Standard: paper)
+  # duration_minutes: 512  # nur Hörbuch, sonst wird bei Audible gesucht
 
 # Aktuelle Seite eintragen (auf der letzten Seite wird das Buch "Gelesen")
 action: books.set_page
@@ -138,7 +147,7 @@ automation:
     actions:
       - action: books.set_page
         data:
-          book: "{{ state_attr('sensor.bucher_aktuelles_buch', 'book_id') }}"
+          book: "{{ state_attr('sensor.bucherschaf_aktuelles_buch', 'book_id') }}"
           page: "{{ trigger.slots.seite | int }}"
       - set_conversation_response: "Notiert, Seite {{ trigger.slots.seite }}."
 ```
@@ -148,7 +157,7 @@ automation:
 Die Suche fragt Google Books und Open Library gleichzeitig ab, führt gleiche Bücher
 (auch verschiedene Ausgaben) zu einem Treffer zusammen und sortiert deutsche Ausgaben
 nach vorn. Es ist keine Anmeldung nötig. Falls Google Books die Abfragen einmal
-begrenzt, kannst du unter **Einstellungen → Geräte & Dienste → Bücher → Konfigurieren**
+begrenzt, kannst du unter **Einstellungen → Geräte & Dienste → Bücherschaf → Konfigurieren**
 einen kostenlosen Google-Books-API-Schlüssel eintragen. Fällt eine Quelle aus, nutzt
 die Suche die andere.
 
@@ -158,6 +167,13 @@ die Suche die andere.
 pip install -r requirements_test.txt
 pytest
 ```
+
+## Datenquellen
+
+Google Books und Open Library (Buchdaten), Deutsche Nationalbibliothek (deutsche Cover),
+Audible (Hörbuch-Laufzeit). Es werden nur Titel, Autor und ISBN der Bücher abgefragt, die du
+suchst oder hinzufügst. Wenn eine Quelle nicht erreichbar ist, läuft alles mit den
+übrigen weiter.
 
 ## Lizenz
 

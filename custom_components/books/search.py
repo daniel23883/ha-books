@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
+    DNB_COVER_URL,
     GOOGLE_BOOKS_URL,
     OPEN_LIBRARY_COVER_URL,
     OPEN_LIBRARY_SEARCH_URL,
@@ -224,7 +225,12 @@ def _merge(batches: list[list[BookInfo]]) -> list[BookInfo]:
                 if info.language == "de" and known.language != "de"
                 else (known, info)
             )
+            same_language = (
+                base.language == other.language or None in (base.language, other.language)
+            )
             for field in ("author", "pages", "isbn", "cover_url", "language", "year"):
+                if field == "cover_url" and not same_language:
+                    continue  # kein fremdsprachiges Cover für eine deutsche Ausgabe
                 if getattr(base, field) in (None, ""):
                     setattr(base, field, getattr(other, field))
             merged[key] = base
@@ -252,6 +258,45 @@ def _score(info: BookInfo, query: str, language: str) -> float:
     if info.isbn:
         score += 1
     return score
+
+
+# --- Deutsche Cover (Deutsche Nationalbibliothek) ----------------------------
+
+_COVER_CACHE: dict[str, str | None] = {}
+_COVER_TIMEOUT = aiohttp.ClientTimeout(total=5)
+_COVER_CHECKS = 8
+
+
+async def _dnb_cover(hass: HomeAssistant, isbn: str) -> str | None:
+    """Cover der deutschen Ausgabe, falls die DNB eines hat."""
+    if isbn in _COVER_CACHE:
+        return _COVER_CACHE[isbn]
+    url = DNB_COVER_URL.format(isbn=isbn)
+    session = async_get_clientsession(hass)
+    try:
+        async with session.get(
+            url, headers={"User-Agent": USER_AGENT}, timeout=_COVER_TIMEOUT
+        ) as resp:
+            found = resp.status == 200 and resp.content_type.startswith("image/")
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        return None  # nicht merken, beim nächsten Mal erneut versuchen
+    if len(_COVER_CACHE) > 2000:
+        _COVER_CACHE.clear()
+    _COVER_CACHE[isbn] = url if found else None
+    return _COVER_CACHE[isbn]
+
+
+async def _german_covers(hass: HomeAssistant, results: list[BookInfo]) -> None:
+    """Deutschen Ausgaben das Cover der deutschen Ausgabe geben (hat Vorrang)."""
+    targets = [
+        r for r in results if r.language == "de" and r.isbn and len(r.isbn) == 13
+    ][:_COVER_CHECKS]
+    covers = await asyncio.gather(
+        *(_dnb_cover(hass, r.isbn) for r in targets), return_exceptions=True
+    )
+    for info, cover in zip(targets, covers):
+        if isinstance(cover, str):
+            info.cover_url = cover
 
 
 async def _fetch_all(
@@ -315,6 +360,9 @@ async def async_search(
             info.isbn = isbn
 
     ranked = sorted(results, key=lambda i: _score(i, query, language), reverse=True)
+    # Die besten Treffer bekommen, wenn möglich, das Cover der deutschen Ausgabe.
+    await _german_covers(hass, ranked[:_COVER_CHECKS * 2])
+    ranked.sort(key=lambda i: _score(i, query, language), reverse=True)
     return ranked[:limit]
 
 

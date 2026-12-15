@@ -40,22 +40,34 @@ def describe(book: Book) -> str:
     """Kurzbeschreibung für die Listenansicht."""
     parts: list[str] = []
     audio = book.format == FORMAT_AUDIOBOOK
-    unit, unit_plural = ("Minute", "Minuten") if audio else ("Seite", "Seiten")
     if book.author:
         parts.append(book.author)
     if audio:
         parts.append("Hörbuch")
     elif book.format == FORMAT_EBOOK:
         parts.append("E-Book")
-    if book.pages:
+    total = book.total
+    if audio:
+        def hm(minutes: int) -> str:
+            return f"{minutes // 60} h {minutes % 60:02d} min"
+
+        if total and (book.status == STATUS_READ or not book.current_page):
+            parts.append(hm(total))
+        elif total:
+            parts.append(
+                f"{hm(book.current_page)} von {hm(total)} ({book.progress:.0f} %)"
+            )
+        elif book.current_page:
+            parts.append(hm(book.current_page))
+    elif total:
         if book.status == STATUS_READ or not book.current_page:
-            parts.append(f"{book.pages} {unit_plural}")
+            parts.append(f"{total} Seiten")
         else:
             parts.append(
-                f"{unit} {book.current_page} von {book.pages} ({book.progress:.0f} %)"
+                f"Seite {book.current_page} von {total} ({book.progress:.0f} %)"
             )
     elif book.current_page:
-        parts.append(f"{unit} {book.current_page}")
+        parts.append(f"Seite {book.current_page}")
     if book.rating:
         parts.append("★" * book.rating + "☆" * (5 - book.rating))
     return " · ".join(parts)
