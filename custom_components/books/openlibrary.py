@@ -36,11 +36,15 @@ class OpenLibraryError(Exception):
     """Open Library nicht erreichbar."""
 
 
-async def async_lookup(hass: HomeAssistant, query: str) -> BookInfo | None:
-    """Ein Buch per ISBN oder Titel suchen. None, wenn nichts gefunden wurde."""
+async def async_search(
+    hass: HomeAssistant, query: str, limit: int = 12
+) -> list[BookInfo]:
+    """Bücher per ISBN oder Titel/Autor suchen."""
     query = query.strip()
+    if not query:
+        return []
     is_isbn = looks_like_isbn(query)
-    params: dict[str, str] = {"fields": _FIELDS, "limit": "5"}
+    params: dict[str, str] = {"fields": _FIELDS, "limit": str(limit)}
     if is_isbn:
         params["isbn"] = normalize_isbn(query)
     else:
@@ -59,31 +63,33 @@ async def async_lookup(hass: HomeAssistant, query: str) -> BookInfo | None:
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
         raise OpenLibraryError(str(err)) from err
 
-    docs: list[dict[str, Any]] = data.get("docs") or []
-    if not docs:
+    results = []
+    for doc in data.get("docs") or []:
+        cover_id = doc.get("cover_i")
+        authors = doc.get("author_name") or []
+        results.append(
+            BookInfo(
+                title=doc.get("title") or query,
+                author=", ".join(authors) or None,
+                pages=doc.get("number_of_pages_median"),
+                isbn=normalize_isbn(query) if is_isbn else _pick_isbn(doc.get("isbn")),
+                cover_url=OPEN_LIBRARY_COVER_URL.format(cover_id=cover_id)
+                if cover_id
+                else None,
+            )
+        )
+    return results
+
+
+async def async_lookup(hass: HomeAssistant, query: str) -> BookInfo | None:
+    """Bestes Ergebnis für ISBN oder Titel. None, wenn nichts gefunden wurde."""
+    results = await async_search(hass, query, limit=5)
+    if not results:
         return None
-
-    doc = _pick(docs)
-    isbn = normalize_isbn(query) if is_isbn else _pick_isbn(doc.get("isbn"))
-    cover_id = doc.get("cover_i")
-    authors = doc.get("author_name") or []
-    return BookInfo(
-        title=doc.get("title") or query,
-        author=", ".join(authors) or None,
-        pages=doc.get("number_of_pages_median"),
-        isbn=isbn,
-        cover_url=OPEN_LIBRARY_COVER_URL.format(cover_id=cover_id)
-        if cover_id
-        else None,
-    )
-
-
-def _pick(docs: list[dict[str, Any]]) -> dict[str, Any]:
-    """Bevorzugt einen Treffer mit Cover und Seitenzahl."""
-    for doc in docs:
-        if doc.get("cover_i") and doc.get("number_of_pages_median"):
-            return doc
-    return docs[0]
+    for info in results:
+        if info.cover_url and info.pages:
+            return info
+    return results[0]
 
 
 def _pick_isbn(isbns: list[str] | None) -> str | None:

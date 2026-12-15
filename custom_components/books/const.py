@@ -44,4 +44,4 @@ SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
 
 OPEN_LIBRARY_SEARCH_URL: Final = "https://openlibrary.org/search.json"
 OPEN_LIBRARY_COVER_URL: Final = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-USER_AGENT: Final = "HomeAssistant-Books/0.1 (+https://www.home-assistant.io)"
+USER_AGENT: Final = "HomeAssistant-Books/0.2 (+https://www.home-assistant.io)"

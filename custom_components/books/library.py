@@ -8,6 +8,7 @@ import re
 from typing import Any
 from uuid import uuid4
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -44,6 +45,7 @@ class Book:
     started: str | None = None
     finished: str | None = None
     status_changed: str | None = None
+    notes: str = ""
 
     @property
     def progress(self) -> float | None:
@@ -64,6 +66,10 @@ class Book:
     def as_dict(self) -> dict[str, Any]:
         """Für Service-Antworten und Speicher."""
         return asdict(self)
+
+    def as_json(self) -> dict[str, Any]:
+        """Für das Panel, mit berechnetem Fortschritt."""
+        return {**asdict(self), "progress": self.progress}
 
 
 def normalize_isbn(value: str) -> str:
@@ -228,10 +234,26 @@ class BookLibrary:
         self._changed()
 
     @callback
-    def update(self, book: Book, *, title: str | None = None) -> None:
-        """Titel ändern."""
+    def update(
+        self,
+        book: Book,
+        *,
+        title: str | None = None,
+        author: str | None = None,
+        pages: int | None = None,
+        notes: str | None = None,
+    ) -> None:
+        """Titel, Autor, Seitenzahl oder Notizen ändern."""
         if title:
             book.title = title
+        if author is not None:
+            book.author = author or None
+        if pages is not None:
+            book.pages = pages or None
+            if book.pages and book.current_page > book.pages:
+                book.current_page = book.pages
+        if notes is not None:
+            book.notes = notes
         self._changed()
 
     def _apply_status(self, book: Book, status: str, initial: bool = False) -> None:
@@ -276,3 +298,13 @@ class BookLibrary:
     def pages_total(self) -> int:
         """Alle gelesenen Seiten (fertige Bücher plus Fortschritt)."""
         return sum(book.pages_read for book in self._books.values())
+
+
+def get_library(hass: HomeAssistant) -> BookLibrary:
+    """Die Bibliothek der geladenen Integration."""
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is ConfigEntryState.LOADED:
+            return entry.runtime_data
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="not_loaded"
+    )

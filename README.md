@@ -7,6 +7,8 @@ in Home Assistant gespeichert.
 
 ## Funktionen
 
+- **Eigener Menüpunkt „Bücher“ in der Seitenleiste** mit Regalansicht, Cover-Kacheln,
+  Suche mit Trefferliste und Buchdetails (Status, Seite, Sterne, Notizen).
 - **Einrichtung über die Oberfläche**, ganz ohne YAML.
 - **Vier Listen als To-do-Listen:** „Will lesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“.
 - **Buch per ISBN oder Titel hinzufügen**, einfach in eine Liste tippen oder per Service.
@@ -28,6 +30,22 @@ Manuell: Ordner `custom_components/books` nach `config/custom_components/` kopie
 und neu starten.
 
 ## Bedienung
+
+### Panel in der Seitenleiste
+
+Nach der Einrichtung erscheint links der Menüpunkt **Bücher**:
+
+- **Oben** siehst du das aktuelle Buch mit Fortschrittsbalken, die Bücher und Seiten
+  dieses Jahres und alle gelesenen Seiten.
+- **Reiter** für „Will lesen“, „Lese gerade“, „Gelesen“ und „Abgebrochen“ zeigen
+  deine Bücher als Cover-Kacheln.
+- **Buch hinzufügen:** Titel, Autor oder ISBN suchen, den passenden Treffer anklicken,
+  Liste wählen, fertig. Ohne Treffer geht es auch nur mit dem Titel.
+- **Ein Klick auf ein Buch** öffnet die Details: Liste wechseln, Seite per Schieberegler,
+  1 bis 5 Sterne, Notizen, Löschen.
+
+Die To-do-Listen, Sensoren und Services unten funktionieren weiterhin für
+Automationen, Dashboards und Assist.
 
 ### Listen
 
