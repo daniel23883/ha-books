@@ -17,7 +17,15 @@ const unitOf = (book) =>
   isAudio(book)
     ? { one: "Minute", many: "Minuten", short: "Min." }
     : { one: "Seite", many: "Seiten", short: "S." };
-const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s.key, s.label]));
+const STATUS_WORDS = {
+  text: { want_to_read: "Will lesen", reading: "Lese gerade", read: "Gelesen", abandoned: "Abgebrochen" },
+  audio: { want_to_read: "Will hören", reading: "Höre gerade", read: "Gehört", abandoned: "Abgebrochen" },
+  mixed: { want_to_read: "Will lesen/hören", reading: "Lese/Höre gerade", read: "Gelesen/Gehört", abandoned: "Abgebrochen" },
+};
+// format: "paper" | "ebook" | "audiobook" | "mixed" (Reiter mit gemischten Formaten)
+const statusLabel = (status, format) =>
+  STATUS_WORDS[format === "audiobook" ? "audio" : format === "mixed" ? "mixed" : "text"][status];
+const STATUS_LABEL = STATUS_WORDS.text;
 
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -176,6 +184,7 @@ const STYLE = `
   .stats-controls .chips { margin: 0; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .shelf-fmt { margin: 0 0 12px; }
   .chart h3 { margin: 0 0 12px; font-size: 15px; font-weight: 500; }
   .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
   .chart .axis { fill: var(--secondary-text-color); font-size: 11px; }
@@ -344,22 +353,36 @@ class BooksPanel extends HTMLElement {
     }
     const { books, stats } = this._data;
     const current = stats.current_book_id ? this._book(stats.current_book_id) : null;
+    const hasAudio = books.some(isAudio);
+    const formatsPresent = new Set(books.map((b) => b.format));
+    if (formatsPresent.size < 2) this._shelfFmt = "all";
+    const shelfFmt = this._shelfFmt || "all";
+    const visible = books.filter((b) => shelfFmt === "all" || b.format === shelfFmt);
+    const tabFormat = shelfFmt === "all" ? (hasAudio ? "mixed" : "paper") : shelfFmt;
     const counts = Object.fromEntries(STATUSES.map((s) => [s.key, 0]));
-    books.forEach((b) => counts[b.status]++);
+    visible.forEach((b) => counts[b.status]++);
 
-    let shelf = books.filter((b) => b.status === this._tab);
+    let shelf = visible.filter((b) => b.status === this._tab);
     if (this._tab === "read") {
       shelf = shelf.sort((a, b) => (b.finished || "").localeCompare(a.finished || ""));
     } else if (this._tab === "reading" || this._tab === "abandoned") {
       shelf = shelf.sort((a, b) => (b.status_changed || "").localeCompare(a.status_changed || ""));
     }
 
+    const audioYear = { count: 0, minutes: 0 };
+    books.forEach((b) => {
+      if (isAudio(b) && b.status === "read" && b.finished && new Date(b.finished).getFullYear() === (stats.year || new Date().getFullYear())) {
+        audioYear.count++;
+        audioYear.minutes += b.pages || 0;
+      }
+    });
+
     const currentHtml = current
       ? `
         <div class="card current" data-id="${esc(current.id)}">
           ${this._coverHtml(current)}
           <div class="info">
-            <div class="label">Aktuelles Buch</div>
+            <div class="label">${isAudio(current) ? "Aktuelles Hörbuch" : "Aktuelles Buch"}</div>
             <div class="ttl">${esc(current.title)}</div>
             <div class="sub">${esc(current.author || "")}${current.format !== "paper" ? ` · ${FORMAT_LABEL[current.format]}` : ""}</div>
             ${current.pages ? `
@@ -379,14 +402,19 @@ class BooksPanel extends HTMLElement {
     main.innerHTML = `
       <div class="overview">
         ${currentHtml}
-        <div class="card"><div class="label">Bücher ${esc(stats.year || "")}</div><div class="big">${stats.books_this_year ?? 0}</div></div>
-        <div class="card"><div class="label">Seiten ${esc(stats.year || "")}</div><div class="big">${(stats.pages_this_year ?? 0).toLocaleString("de-DE")}</div></div>
+        <div class="card"><div class="label">${hasAudio ? "Gelesen/Gehört" : "Gelesen"} ${esc(stats.year || "")}</div><div class="big">${stats.books_this_year ?? 0}</div>${audioYear.count ? `<div class="sub">davon ${audioYear.count} ${audioYear.count === 1 ? "Hörbuch" : "Hörbücher"}</div>` : ""}</div>
+        <div class="card"><div class="label">Seiten ${esc(stats.year || "")}</div><div class="big">${(stats.pages_this_year ?? 0).toLocaleString("de-DE")}</div>${audioYear.minutes ? `<div class="sub">+ ${Math.floor(audioYear.minutes / 60)} h ${String(Math.round(audioYear.minutes % 60)).padStart(2, "0")} min gehört</div>` : ""}</div>
         <div class="card"><div class="label">Seiten gesamt</div><div class="big">${(stats.pages_total ?? 0).toLocaleString("de-DE")}</div></div>
       </div>
+      ${formatsPresent.size > 1 ? `
+        <div class="chips shelf-fmt">
+          ${[["all", "Alle Formate"], ...FORMATS.filter((f) => formatsPresent.has(f.key)).map((f) => [f.key, f.short])].map(([k, label]) =>
+            `<button type="button" class="chip ${k === shelfFmt ? "active" : ""}" data-shelffmt="${k}">${esc(label)}</button>`).join("")}
+        </div>` : ""}
       <div class="tabs">
         ${STATUSES.map((s) => `
           <button class="tab ${s.key === this._tab ? "active" : ""}" data-tab="${s.key}">
-            ${s.label}<span class="count">${counts[s.key]}</span>
+            ${statusLabel(s.key, tabFormat)}<span class="count">${counts[s.key]}</span>
           </button>`).join("")}
       </div>
       ${shelf.length ? `
@@ -396,14 +424,21 @@ class BooksPanel extends HTMLElement {
               <div class="cover">${this._coverHtml(b)}${b.format !== "paper" ? `<span class="fmt">${esc(FORMAT_LABEL[b.format])}</span>` : ""}</div>
               <div class="ttl">${esc(b.title)}</div>
               <div class="sub">${esc(b.author || "")}</div>
+              ${isAudio(b) && shelfFmt === "all" ? `<div class="sub">${esc(statusLabel(b.status, "audiobook"))}</div>` : ""}
               ${b.status === "reading" && b.pages ? `<div class="bar"><div style="width:${b.progress || 0}%"></div></div>` : ""}
               ${b.rating ? `<div class="stars">${stars(b.rating)}</div>` : ""}
             </div>`).join("")}
         </div>`
-        : `<div class="empty">Noch keine Bücher in „${STATUS_LABEL[this._tab]}“.<br><br>
+        : `<div class="empty">Noch keine Bücher in „${statusLabel(this._tab, tabFormat)}“.<br><br>
              <button id="add-empty">Buch hinzufügen</button></div>`}
     `;
 
+    main.querySelectorAll("[data-shelffmt]").forEach((el) =>
+      el.addEventListener("click", () => {
+        this._shelfFmt = el.dataset.shelffmt;
+        this._renderMain();
+      })
+    );
     main.querySelectorAll(".tab").forEach((el) =>
       el.addEventListener("click", () => {
         this._tab = el.dataset.tab;
@@ -522,9 +557,12 @@ class BooksPanel extends HTMLElement {
     const volume = per((b) => (audioOnly ? minutesOf(b) / 60 : pagesOf(b)));
     const formatRows = FORMATS.map((f) => ({ label: f.label, value: yearScope.filter((b) => b.format === f.key).length }));
     const ratingRows = [5, 4, 3, 2, 1].map((n) => ({ label: "★".repeat(n), value: rated.filter((b) => b.rating === n).length }));
-    const pagesBooks = scope.filter((b) => pagesOf(b) > 0).sort((a, b) => pagesOf(b) - pagesOf(a));
+    const sizeOf = (b) => (audioOnly ? minutesOf(b) : pagesOf(b));
+    const pagesBooks = scope.filter((b) => sizeOf(b) > 0).sort((a, b) => sizeOf(b) - sizeOf(a));
     const byDays = [...durations].sort((a, b) => a.days - b.days);
     const monthsSpan = year === "all" ? Math.max(labels.length * 12, 1) : (year === nowYear ? new Date().getMonth() + 1 : 12);
+    const audioOnlyStats = fmt === "audiobook";
+    const hasAudioScope = scope.some(isAudio);
     const dur = (d) => (d < 1 ? `${Math.round(d * 24)} Std.` : `${num(d, d < 10 ? 1 : 0)} Tage`);
 
     const chip = (attr, value, label, active) =>
@@ -543,11 +581,11 @@ class BooksPanel extends HTMLElement {
       </div>
       ${finished.length === 0 ? `<div class="card empty">Noch keine gelesenen Bücher. Sobald du ein Buch auf „Gelesen“ setzt, erscheint hier deine Statistik.</div>` : `
       <div class="kpis">
-        <div class="card"><div class="label">Bücher gelesen</div><div class="big">${scope.length}</div></div>
-        <div class="card"><div class="label">Seiten</div><div class="big">${num(totalPages)}</div></div>
+        <div class="card"><div class="label">${audioOnlyStats ? "Bücher gehört" : hasAudioScope ? "Gelesen/Gehört" : "Bücher gelesen"}</div><div class="big">${scope.length}</div></div>
+        ${audioOnlyStats ? "" : `<div class="card"><div class="label">Seiten</div><div class="big">${num(totalPages)}</div></div>`}
         ${totalMinutes ? `<div class="card"><div class="label">Hörzeit</div><div class="big" style="font-size:22px">${hours(totalMinutes)}</div></div>` : ""}
         <div class="card"><div class="label">Ø Bewertung</div><div class="big">${avgRating ? `${num(avgRating, 1)} ★` : "–"}</div><div class="sub">${rated.length} bewertet</div></div>
-        <div class="card"><div class="label">Ø Lesedauer</div><div class="big">${avgDays ? dur(avgDays) : "–"}</div><div class="sub">${durations.length ? `bei ${durations.length} Büchern` : "noch keine Daten"}</div></div>
+        <div class="card"><div class="label">${audioOnlyStats ? "Ø Hördauer" : "Ø Lesedauer"}</div><div class="big">${avgDays ? dur(avgDays) : "–"}</div><div class="sub">${durations.length ? `bei ${durations.length} Büchern` : "noch keine Daten"}</div></div>
         <div class="card"><div class="label">Abgebrochen</div><div class="big">${abandoned.length}</div></div>
       </div>
       <div class="charts">
@@ -561,9 +599,9 @@ class BooksPanel extends HTMLElement {
         <div class="card chart"><h3>Auffälliges</h3>
           <ul class="facts">
             <li><span class="k">Bücher pro Monat im Schnitt</span><span class="v">${num(scope.length / monthsSpan, 1)}</span></li>
-            ${pagesBooks.length ? `<li><span class="k">Längstes Buch</span><span class="v">${esc(pagesBooks[0].title)} (${pagesOf(pagesBooks[0])} S.)</span></li>` : ""}
-            ${byDays.length ? `<li><span class="k">Schnellstgelesen</span><span class="v">${esc(byDays[0].b.title)} (${dur(byDays[0].days)})</span></li>
-            <li><span class="k">Am längsten gelesen</span><span class="v">${esc(byDays[byDays.length - 1].b.title)} (${dur(byDays[byDays.length - 1].days)})</span></li>` : ""}
+            ${pagesBooks.length ? `<li><span class="k">${audioOnly ? "Längstes Hörbuch" : "Längstes Buch"}</span><span class="v">${esc(pagesBooks[0].title)} (${audioOnly ? hours(sizeOf(pagesBooks[0])) : `${sizeOf(pagesBooks[0])} S.`})</span></li>` : ""}
+            ${byDays.length ? `<li><span class="k">${audioOnly ? "Schnellstgehört" : "Schnellstgelesen"}</span><span class="v">${esc(byDays[0].b.title)} (${dur(byDays[0].days)})</span></li>
+            <li><span class="k">${audioOnly ? "Am längsten gehört" : "Am längsten gelesen"}</span><span class="v">${esc(byDays[byDays.length - 1].b.title)} (${dur(byDays[byDays.length - 1].days)})</span></li>` : ""}
             ${!pagesBooks.length && !byDays.length ? `<li><span class="k">Keine Daten in dieser Auswahl</span></li>` : ""}
           </ul></div>
       </div>`}`;
@@ -603,7 +641,7 @@ class BooksPanel extends HTMLElement {
             <div class="field">
               <label>Liste</label>
               <select id="status">
-                ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === book.status ? "selected" : ""}>${s.label}</option>`).join("")}
+                ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === book.status ? "selected" : ""}>${statusLabel(s.key, book.format)}</option>`).join("")}
               </select>
             </div>
             <div class="field">
@@ -695,6 +733,7 @@ class BooksPanel extends HTMLElement {
     if (status && this.shadowRoot.activeElement !== status) status.value = book.status;
     const format = dlg.querySelector("#format");
     if (format && this.shadowRoot.activeElement !== format) format.value = book.format;
+    status?.querySelectorAll("option").forEach((o) => { o.textContent = statusLabel(o.value, book.format); });
     const pageLabel = dlg.querySelector("#page-label");
     if (pageLabel) pageLabel.textContent = `Aktuelle ${unitOf(book).one}`;
     const range = dlg.querySelector("#page-range");
@@ -763,7 +802,7 @@ class BooksPanel extends HTMLElement {
         <div class="row" style="flex:1; min-width:200px">
           <label class="muted" for="target" style="white-space:nowrap">Liste</label>
           <select id="target">
-            ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === defaultStatus ? "selected" : ""}>${s.label}</option>`).join("")}
+            ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === defaultStatus ? "selected" : ""}>${statusLabel(s.key, this._lastFormat || "paper")}</option>`).join("")}
           </select>
           <label class="muted" for="fmt" style="white-space:nowrap">Format</label>
           <select id="fmt">
@@ -873,7 +912,11 @@ class BooksPanel extends HTMLElement {
         search();
       }
     });
-    dlg.querySelector("#fmt").addEventListener("change", renderResults);
+    const relabel = () => {
+      const fmtNow = dlg.querySelector("#fmt").value;
+      dlg.querySelectorAll("#target option").forEach((o) => { o.textContent = statusLabel(o.value, fmtNow); });
+    };
+    dlg.querySelector("#fmt").addEventListener("change", () => { relabel(); renderResults(); });
     dlg.querySelectorAll(".chip[data-lang]").forEach((chip) =>
       chip.addEventListener("click", () => {
         this._lang = chip.dataset.lang;
@@ -892,7 +935,7 @@ class BooksPanel extends HTMLElement {
         await this._ws({ type: "books/add", status, format, ...data });
         this._tab = status;
         this._tabChosen = true;
-        okEl.textContent = `„${label}“ wurde zu „${STATUS_LABEL[status]}“ hinzugefügt.`;
+        okEl.textContent = `„${label}“ wurde zu „${statusLabel(status, format)}“ hinzugefügt.`;
         this._renderMain();
         return true;
       } catch (err) {

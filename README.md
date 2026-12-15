@@ -42,7 +42,11 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücher**:
 - **Oben** siehst du das aktuelle Buch mit Fortschrittsbalken, die Bücher und Seiten
   dieses Jahres und alle gelesenen Seiten.
 - **Reiter** für „Will lesen“, „Lese gerade“, „Gelesen“ und „Abgebrochen“ zeigen
-  deine Bücher als Cover-Kacheln.
+  deine Bücher als Cover-Kacheln. Sobald du Hörbücher hast, heißen sie „Will lesen/hören“,
+  „Lese/Höre gerade“ und „Gelesen/Gehört“, und ein Formatfilter darüber passt die Begriffe an
+  („Will hören“, „Höre gerade“, „Gehört“). Im Detailfenster stehen die Begriffe passend zum
+  Format des Buchs. Intern bleiben es immer dieselben vier Status, Listen, Sensoren und
+  Services ändern sich dadurch nicht.
 - **Buch hinzufügen:** Titel, Autor oder ISBN eintippen, die Suche startet von selbst.
   Deutsche Ausgaben stehen oben (oder „Alle Sprachen“ wählen). Ein Klick auf einen
   Treffer fügt das Buch zur gewählten Liste hinzu, das Fenster bleibt für weitere

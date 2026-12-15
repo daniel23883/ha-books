@@ -58,7 +58,7 @@ PANEL_URL_PATH = "books"
 PANEL_COMPONENT = "books-panel"
 STATIC_URL = "/books_static"
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 
 type BooksConfigEntry = ConfigEntry[BookLibrary]
 
