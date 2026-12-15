@@ -1,0 +1,22 @@
+{
+  "entity": {
+    "todo": {
+      "want_to_read": { "default": "mdi:bookmark-outline" },
+      "reading": { "default": "mdi:book-open-page-variant" },
+      "read": { "default": "mdi:book-check" },
+      "abandoned": { "default": "mdi:book-cancel" }
+    },
+    "sensor": {
+      "books_this_year": { "default": "mdi:bookshelf" },
+      "current_book": { "default": "mdi:book-open-variant" },
+      "reading_progress": { "default": "mdi:progress-check" },
+      "pages_total": { "default": "mdi:book-multiple" }
+    }
+  },
+  "services": {
+    "add_book": { "service": "mdi:book-plus" },
+    "set_status": { "service": "mdi:book-arrow-right" },
+    "set_page": { "service": "mdi:book-open-page-variant" },
+    "rate": { "service": "mdi:star" }
+  }
+}

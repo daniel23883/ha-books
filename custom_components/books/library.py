@@ -1,0 +1,278 @@
+"""Lokale Bücherverwaltung, gespeichert im Home-Assistant-Store."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+import re
+from typing import Any
+from uuid import uuid4
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    DOMAIN,
+    SIGNAL_UPDATED,
+    STATUS_READ,
+    STATUS_READING,
+    STATUSES,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+)
+
+_SAVE_DELAY = 1
+
+
+@dataclass
+class Book:
+    """Ein Buch in der Bibliothek."""
+
+    id: str
+    title: str
+    status: str
+    author: str | None = None
+    isbn: str | None = None
+    pages: int | None = None
+    cover_url: str | None = None
+    current_page: int = 0
+    rating: int | None = None
+    added: str = field(default_factory=lambda: dt_util.utcnow().isoformat())
+    started: str | None = None
+    finished: str | None = None
+    status_changed: str | None = None
+
+    @property
+    def progress(self) -> float | None:
+        """Lesefortschritt in Prozent."""
+        if self.status == STATUS_READ:
+            return 100.0
+        if not self.pages:
+            return None
+        return round(min(self.current_page, self.pages) / self.pages * 100, 1)
+
+    @property
+    def pages_read(self) -> int:
+        """Gelesene Seiten dieses Buchs."""
+        if self.status == STATUS_READ:
+            return self.pages or self.current_page
+        return self.current_page
+
+    def as_dict(self) -> dict[str, Any]:
+        """Für Service-Antworten und Speicher."""
+        return asdict(self)
+
+
+def normalize_isbn(value: str) -> str:
+    """Bindestriche und Leerzeichen aus einer ISBN entfernen."""
+    return re.sub(r"[^0-9Xx]", "", value).upper()
+
+
+def looks_like_isbn(value: str) -> bool:
+    """Prüfen, ob ein Text eine ISBN-10 oder ISBN-13 ist."""
+    return len(normalize_isbn(value)) in (10, 13) and not re.search(
+        r"[^0-9Xx\-\s]", value.strip()
+    )
+
+
+class BookLibrary:
+    """Hält alle Bücher und speichert sie lokal."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        """Initialisieren."""
+        self.hass = hass
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{STORAGE_KEY}.{entry_id}"
+        )
+        self._books: dict[str, Book] = {}
+
+    async def async_load(self) -> None:
+        """Bücher aus dem Speicher laden."""
+        data = await self._store.async_load() or {}
+        known = set(Book.__dataclass_fields__)
+        self._books = {
+            raw["id"]: Book(**{k: v for k, v in raw.items() if k in known})
+            for raw in data.get("books", [])
+        }
+
+    @callback
+    def _changed(self) -> None:
+        self._store.async_delay_save(self._data_to_save, _SAVE_DELAY)
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+
+    @callback
+    def _data_to_save(self) -> dict[str, Any]:
+        return {"books": [book.as_dict() for book in self._books.values()]}
+
+    async def async_flush(self) -> None:
+        """Ausstehende Änderungen sofort speichern."""
+        await self._store.async_save(self._data_to_save())
+
+    @property
+    def books(self) -> list[Book]:
+        """Alle Bücher in Einfügereihenfolge."""
+        return list(self._books.values())
+
+    def by_status(self, status: str) -> list[Book]:
+        """Bücher mit einem bestimmten Status."""
+        return [book for book in self._books.values() if book.status == status]
+
+    def get(self, book_id: str) -> Book | None:
+        """Buch per ID."""
+        return self._books.get(book_id)
+
+    def find(self, query: str) -> Book:
+        """Buch per ID, ISBN oder Titel finden."""
+        query = query.strip()
+        if query in self._books:
+            return self._books[query]
+        if looks_like_isbn(query):
+            isbn = normalize_isbn(query)
+            for book in self._books.values():
+                if book.isbn and normalize_isbn(book.isbn) == isbn:
+                    return book
+        lowered = query.casefold()
+        exact = [b for b in self._books.values() if b.title.casefold() == lowered]
+        if len(exact) == 1:
+            return exact[0]
+        partial = [b for b in self._books.values() if lowered in b.title.casefold()]
+        if len(partial) == 1:
+            return partial[0]
+        if exact or partial:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="book_ambiguous",
+                translation_placeholders={"query": query},
+            )
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="book_not_found",
+            translation_placeholders={"query": query},
+        )
+
+    @callback
+    def add(
+        self,
+        *,
+        title: str,
+        status: str,
+        author: str | None = None,
+        isbn: str | None = None,
+        pages: int | None = None,
+        cover_url: str | None = None,
+    ) -> Book:
+        """Ein Buch hinzufügen."""
+        if isbn:
+            isbn = normalize_isbn(isbn)
+            for book in self._books.values():
+                if book.isbn == isbn:
+                    raise ServiceValidationError(
+                        translation_domain=DOMAIN,
+                        translation_key="book_exists",
+                        translation_placeholders={"title": book.title},
+                    )
+        book = Book(
+            id=uuid4().hex,
+            title=title,
+            status=status,
+            author=author,
+            isbn=isbn,
+            pages=pages,
+            cover_url=cover_url,
+        )
+        self._apply_status(book, status, initial=True)
+        self._books[book.id] = book
+        self._changed()
+        return book
+
+    @callback
+    def remove(self, book_ids: list[str]) -> None:
+        """Bücher löschen."""
+        for book_id in book_ids:
+            self._books.pop(book_id, None)
+        self._changed()
+
+    @callback
+    def set_status(self, book: Book, status: str) -> None:
+        """Status ändern (Buch in andere Liste verschieben)."""
+        if status not in STATUSES:
+            raise ServiceValidationError(f"Unbekannter Status: {status}")
+        self._apply_status(book, status)
+        self._changed()
+
+    @callback
+    def set_page(self, book: Book, page: int) -> None:
+        """Aktuelle Seite eintragen."""
+        if page < 0:
+            raise ServiceValidationError("Die Seite darf nicht negativ sein.")
+        if book.pages and page > book.pages:
+            page = book.pages
+        book.current_page = page
+        if book.status != STATUS_READING and page > 0 and book.status != STATUS_READ:
+            self._apply_status(book, STATUS_READING)
+        if book.pages and page >= book.pages:
+            self._apply_status(book, STATUS_READ)
+        self._changed()
+
+    @callback
+    def rate(self, book: Book, rating: int | None) -> None:
+        """Bewertung 1 bis 5 Sterne setzen (None entfernt sie)."""
+        if rating is not None and not 1 <= rating <= 5:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_rating"
+            )
+        book.rating = rating
+        self._changed()
+
+    @callback
+    def update(self, book: Book, *, title: str | None = None) -> None:
+        """Titel ändern."""
+        if title:
+            book.title = title
+        self._changed()
+
+    def _apply_status(self, book: Book, status: str, initial: bool = False) -> None:
+        now = dt_util.utcnow().isoformat()
+        if not initial and book.status == status:
+            return
+        book.status = status
+        book.status_changed = now
+        if status == STATUS_READING and not book.started:
+            book.started = now
+        if status == STATUS_READ:
+            book.finished = now
+            if not book.started:
+                book.started = now
+            if book.pages:
+                book.current_page = book.pages
+        elif book.finished and status != STATUS_READ:
+            book.finished = None
+
+    # Statistik -------------------------------------------------------
+
+    def finished_in_year(self, year: int) -> list[Book]:
+        """Bücher, die in einem Jahr beendet wurden (lokale Zeit)."""
+        result = []
+        for book in self.by_status(STATUS_READ):
+            if not book.finished:
+                continue
+            finished = dt_util.as_local(datetime.fromisoformat(book.finished))
+            if finished.year == year:
+                result.append(book)
+        return result
+
+    @property
+    def current_book(self) -> Book | None:
+        """Das zuletzt begonnene Buch, das gerade gelesen wird."""
+        reading = self.by_status(STATUS_READING)
+        if not reading:
+            return None
+        return max(reading, key=lambda b: b.status_changed or b.added)
+
+    @property
+    def pages_total(self) -> int:
+        """Alle gelesenen Seiten (fertige Bücher plus Fortschritt)."""
+        return sum(book.pages_read for book in self._books.values())

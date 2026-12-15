@@ -1,0 +1,47 @@
+"""Konstanten für die Bücher-Integration."""
+
+from __future__ import annotations
+
+from typing import Final
+
+DOMAIN: Final = "books"
+
+STORAGE_KEY: Final = "books"
+STORAGE_VERSION: Final = 1
+
+STATUS_WANT: Final = "want_to_read"
+STATUS_READING: Final = "reading"
+STATUS_READ: Final = "read"
+STATUS_ABANDONED: Final = "abandoned"
+
+STATUSES: Final = (STATUS_WANT, STATUS_READING, STATUS_READ, STATUS_ABANDONED)
+
+# Wohin ein Buch wandert, wenn es in einer Liste abgehakt wird.
+CHECK_TRANSITIONS: Final = {
+    STATUS_WANT: STATUS_READING,
+    STATUS_READING: STATUS_READ,
+    STATUS_ABANDONED: STATUS_READING,
+}
+# Wohin ein Buch wandert, wenn der Haken in "Gelesen" entfernt wird.
+UNCHECK_TRANSITION: Final = STATUS_READING
+
+ATTR_BOOK: Final = "book"
+ATTR_ISBN: Final = "isbn"
+ATTR_TITLE: Final = "title"
+ATTR_AUTHOR: Final = "author"
+ATTR_PAGES: Final = "pages"
+ATTR_STATUS: Final = "status"
+ATTR_PAGE: Final = "page"
+ATTR_RATING: Final = "rating"
+ATTR_LOOKUP: Final = "lookup"
+
+SERVICE_ADD_BOOK: Final = "add_book"
+SERVICE_SET_STATUS: Final = "set_status"
+SERVICE_SET_PAGE: Final = "set_page"
+SERVICE_RATE: Final = "rate"
+
+SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
+
+OPEN_LIBRARY_SEARCH_URL: Final = "https://openlibrary.org/search.json"
+OPEN_LIBRARY_COVER_URL: Final = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
+USER_AGENT: Final = "HomeAssistant-Books/1.0 (+https://www.home-assistant.io)"

@@ -1,0 +1,153 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bücher einrichten",
+        "description": "Verwalte deine Leselisten, deinen Lesefortschritt und deine Lesestatistik. Buchdaten kommen von Open Library.",
+        "data": {
+          "name": "Name"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Die Bücher-Integration ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "todo": {
+      "want_to_read": {
+        "name": "Will lesen"
+      },
+      "reading": {
+        "name": "Lese gerade"
+      },
+      "read": {
+        "name": "Gelesen"
+      },
+      "abandoned": {
+        "name": "Abgebrochen"
+      }
+    },
+    "sensor": {
+      "books_this_year": {
+        "name": "Bücher dieses Jahr"
+      },
+      "current_book": {
+        "name": "Aktuelles Buch"
+      },
+      "reading_progress": {
+        "name": "Lesefortschritt"
+      },
+      "pages_total": {
+        "name": "Seiten gesamt"
+      }
+    }
+  },
+  "selector": {
+    "status": {
+      "options": {
+        "want_to_read": "Will lesen",
+        "reading": "Lese gerade",
+        "read": "Gelesen",
+        "abandoned": "Abgebrochen"
+      }
+    }
+  },
+  "services": {
+    "add_book": {
+      "name": "Buch hinzufügen",
+      "description": "Fügt ein Buch per ISBN oder Titel hinzu. Autor, Seitenzahl und Cover kommen von Open Library.",
+      "fields": {
+        "isbn": {
+          "name": "ISBN",
+          "description": "ISBN-10 oder ISBN-13."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Titel des Buchs (oder Suchbegriff, wenn keine ISBN angegeben ist)."
+        },
+        "author": {
+          "name": "Autor",
+          "description": "Überschreibt den Autor von Open Library."
+        },
+        "pages": {
+          "name": "Seiten",
+          "description": "Überschreibt die Seitenzahl von Open Library."
+        },
+        "status": {
+          "name": "Liste",
+          "description": "In welche Liste das Buch kommt."
+        },
+        "lookup": {
+          "name": "Bei Open Library suchen",
+          "description": "Metadaten automatisch ergänzen."
+        }
+      }
+    },
+    "set_status": {
+      "name": "Status ändern",
+      "description": "Verschiebt ein Buch in eine andere Liste.",
+      "fields": {
+        "book": {
+          "name": "Buch",
+          "description": "Titel, ISBN oder ID des Buchs."
+        },
+        "status": {
+          "name": "Liste",
+          "description": "Neue Liste."
+        }
+      }
+    },
+    "set_page": {
+      "name": "Seite eintragen",
+      "description": "Trägt die aktuelle Seite ein. Ab Seite 1 wandert das Buch nach „Lese gerade“, auf der letzten Seite nach „Gelesen“.",
+      "fields": {
+        "book": {
+          "name": "Buch",
+          "description": "Titel, ISBN oder ID des Buchs."
+        },
+        "page": {
+          "name": "Seite",
+          "description": "Aktuelle Seite."
+        }
+      }
+    },
+    "rate": {
+      "name": "Bewerten",
+      "description": "Bewertet ein Buch mit 1 bis 5 Sternen (0 entfernt die Bewertung).",
+      "fields": {
+        "book": {
+          "name": "Buch",
+          "description": "Titel, ISBN oder ID des Buchs."
+        },
+        "rating": {
+          "name": "Sterne",
+          "description": "1 bis 5, 0 entfernt die Bewertung."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "book_not_found": {
+      "message": "Kein Buch gefunden für „{query}“."
+    },
+    "book_ambiguous": {
+      "message": "Mehrere Bücher passen zu „{query}“. Bitte genauer angeben oder die ISBN nutzen."
+    },
+    "book_exists": {
+      "message": "„{title}“ ist schon in deiner Bibliothek."
+    },
+    "isbn_not_found": {
+      "message": "Open Library kennt die ISBN {isbn} nicht. Gib zusätzlich einen Titel an."
+    },
+    "invalid_rating": {
+      "message": "Die Bewertung muss zwischen 1 und 5 liegen."
+    },
+    "empty_title": {
+      "message": "Bitte einen Titel oder eine ISBN eingeben."
+    },
+    "not_loaded": {
+      "message": "Die Bücher-Integration ist nicht geladen."
+    }
+  }
+}

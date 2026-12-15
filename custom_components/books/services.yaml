@@ -1,0 +1,82 @@
+add_book:
+  fields:
+    isbn:
+      example: "978-3-453-31716-1"
+      selector:
+        text:
+    title:
+      example: "Der Herr der Ringe"
+      selector:
+        text:
+    author:
+      selector:
+        text:
+    pages:
+      selector:
+        number:
+          min: 1
+          max: 10000
+          mode: box
+    status:
+      default: want_to_read
+      selector:
+        select:
+          translation_key: status
+          options:
+            - want_to_read
+            - reading
+            - read
+            - abandoned
+    lookup:
+      default: true
+      selector:
+        boolean:
+
+set_status:
+  fields:
+    book:
+      required: true
+      example: "Der Herr der Ringe"
+      selector:
+        text:
+    status:
+      required: true
+      selector:
+        select:
+          translation_key: status
+          options:
+            - want_to_read
+            - reading
+            - read
+            - abandoned
+
+set_page:
+  fields:
+    book:
+      required: true
+      example: "Der Herr der Ringe"
+      selector:
+        text:
+    page:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 10000
+          mode: box
+
+rate:
+  fields:
+    book:
+      required: true
+      example: "Der Herr der Ringe"
+      selector:
+        text:
+    rating:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 5
+          step: 1
+          mode: slider
