@@ -31,6 +31,7 @@ from .const import (
     ATTR_RATING,
     ATTR_STATUS,
     ATTR_TITLE,
+    CONF_GOOGLE_API_KEY,
     DOMAIN,
     SERVICE_ADD_BOOK,
     SERVICE_RATE,
@@ -40,7 +41,7 @@ from .const import (
     STATUSES,
 )
 from .library import Book, BookLibrary, get_library
-from .openlibrary import OpenLibraryError, async_lookup
+from .search import SearchError, async_lookup
 from .websocket_api import async_setup as async_setup_websocket
 
 _LOGGER = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ PANEL_URL_PATH = "books"
 PANEL_COMPONENT = "books-panel"
 STATIC_URL = "/books_static"
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 type BooksConfigEntry = ConfigEntry[BookLibrary]
 
@@ -144,6 +145,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> boo
     """Integration einrichten."""
     library = BookLibrary(hass, entry.entry_id)
     await library.async_load()
+    library.google_api_key = entry.options.get(CONF_GOOGLE_API_KEY) or None
     entry.runtime_data = library
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if hass.http is not None and PANEL_URL_PATH not in hass.data.get(
@@ -183,9 +185,11 @@ async def async_add_book(
     info = None
     if lookup:
         try:
-            info = await async_lookup(hass, isbn or title or "")
-        except OpenLibraryError as err:
-            _LOGGER.warning("Open Library nicht erreichbar: %s", err)
+            info = await async_lookup(
+                hass, isbn or title or "", library.google_api_key
+            )
+        except SearchError as err:
+            _LOGGER.warning("Buchsuche nicht erreichbar: %s", err)
 
     if info is None and not title:
         raise ServiceValidationError(

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up books",
-        "description": "Manage your reading lists, progress and statistics. Book data comes from Open Library.",
+        "description": "Manage your reading lists, progress and statistics. Book data comes from Google Books/Open Library.",
         "data": {
           "name": "Name"
         }
@@ -56,7 +56,7 @@
   "services": {
     "add_book": {
       "name": "Add book",
-      "description": "Adds a book by ISBN or title. Author, page count and cover come from Open Library.",
+      "description": "Adds a book by ISBN or title. Author, page count and cover come from Google Books/Open Library.",
       "fields": {
         "isbn": {
           "name": "ISBN",
@@ -68,18 +68,18 @@
         },
         "author": {
           "name": "Author",
-          "description": "Overrides the author from Open Library."
+          "description": "Overrides the author from Google Books/Open Library."
         },
         "pages": {
           "name": "Pages",
-          "description": "Overrides the page count from Open Library."
+          "description": "Overrides the page count from Google Books/Open Library."
         },
         "status": {
           "name": "List",
           "description": "Which list the book goes to."
         },
         "lookup": {
-          "name": "Look up on Open Library",
+          "name": "Look up on Google Books/Open Library",
           "description": "Fill in metadata automatically."
         }
       }
@@ -138,7 +138,7 @@
       "message": "\"{title}\" is already in your library."
     },
     "isbn_not_found": {
-      "message": "Open Library does not know ISBN {isbn}. Please also give a title."
+      "message": "Google Books/Open Library does not know ISBN {isbn}. Please also give a title."
     },
     "invalid_rating": {
       "message": "The rating must be between 1 and 5."
@@ -148,6 +148,17 @@
     },
     "not_loaded": {
       "message": "The books integration is not loaded."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Book search",
+        "description": "Search uses Google Books and Open Library without sign-in. If Google Books ever limits requests, you can enter a free API key here (Google Cloud Console, Books API). Leaving it empty is fine.",
+        "data": {
+          "google_books_api_key": "Google Books API key (optional)"
+        }
+      }
     }
   }
 }

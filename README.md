@@ -2,7 +2,7 @@
 
 Verwalte deine Bücher direkt in Home Assistant: vier Leselisten, Lesefortschritt,
 Bewertungen und eine kleine Lesestatistik. Autor, Seitenzahl und Cover kommen
-automatisch von [Open Library](https://openlibrary.org). Alle Daten bleiben lokal
+automatisch von [Google Books](https://books.google.com) und [Open Library](https://openlibrary.org), deutsche Ausgaben zuerst. Alle Daten bleiben lokal
 in Home Assistant gespeichert.
 
 ## Funktionen
@@ -39,8 +39,11 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücher**:
   dieses Jahres und alle gelesenen Seiten.
 - **Reiter** für „Will lesen“, „Lese gerade“, „Gelesen“ und „Abgebrochen“ zeigen
   deine Bücher als Cover-Kacheln.
-- **Buch hinzufügen:** Titel, Autor oder ISBN suchen, den passenden Treffer anklicken,
-  Liste wählen, fertig. Ohne Treffer geht es auch nur mit dem Titel.
+- **Buch hinzufügen:** Titel, Autor oder ISBN eintippen, die Suche startet von selbst.
+  Deutsche Ausgaben stehen oben (oder „Alle Sprachen“ wählen). Ein Klick auf einen
+  Treffer fügt das Buch zur gewählten Liste hinzu, das Fenster bleibt für weitere
+  Bücher offen. Bücher, die du schon hast, sind markiert. Ohne Treffer geht es
+  auch nur mit dem Titel.
 - **Ein Klick auf ein Buch** öffnet die Details: Liste wechseln, Seite per Schieberegler,
   1 bis 5 Sterne, Notizen, Löschen.
 
@@ -115,6 +118,15 @@ automation:
           page: "{{ trigger.slots.seite | int }}"
       - set_conversation_response: "Notiert, Seite {{ trigger.slots.seite }}."
 ```
+
+## Buchsuche
+
+Die Suche fragt Google Books und Open Library gleichzeitig ab, führt gleiche Bücher
+(auch verschiedene Ausgaben) zu einem Treffer zusammen und sortiert deutsche Ausgaben
+nach vorn. Es ist keine Anmeldung nötig. Falls Google Books die Abfragen einmal
+begrenzt, kannst du unter **Einstellungen → Geräte & Dienste → Bücher → Konfigurieren**
+einen kostenlosen Google-Books-API-Schlüssel eintragen. Fällt eine Quelle aus, nutzt
+die Suche die andere.
 
 ## Entwicklung
 

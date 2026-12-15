@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Bücher einrichten",
-        "description": "Verwalte deine Leselisten, deinen Lesefortschritt und deine Lesestatistik. Buchdaten kommen von Open Library.",
+        "description": "Verwalte deine Leselisten, deinen Lesefortschritt und deine Lesestatistik. Buchdaten kommen von Google Books/Open Library.",
         "data": {
           "name": "Name"
         }
@@ -56,7 +56,7 @@
   "services": {
     "add_book": {
       "name": "Buch hinzufügen",
-      "description": "Fügt ein Buch per ISBN oder Titel hinzu. Autor, Seitenzahl und Cover kommen von Open Library.",
+      "description": "Fügt ein Buch per ISBN oder Titel hinzu. Autor, Seitenzahl und Cover kommen von Google Books/Open Library.",
       "fields": {
         "isbn": {
           "name": "ISBN",
@@ -68,18 +68,18 @@
         },
         "author": {
           "name": "Autor",
-          "description": "Überschreibt den Autor von Open Library."
+          "description": "Überschreibt den Autor von Google Books/Open Library."
         },
         "pages": {
           "name": "Seiten",
-          "description": "Überschreibt die Seitenzahl von Open Library."
+          "description": "Überschreibt die Seitenzahl von Google Books/Open Library."
         },
         "status": {
           "name": "Liste",
           "description": "In welche Liste das Buch kommt."
         },
         "lookup": {
-          "name": "Bei Open Library suchen",
+          "name": "Bei Google Books/Open Library suchen",
           "description": "Metadaten automatisch ergänzen."
         }
       }
@@ -138,7 +138,7 @@
       "message": "„{title}“ ist schon in deiner Bibliothek."
     },
     "isbn_not_found": {
-      "message": "Open Library kennt die ISBN {isbn} nicht. Gib zusätzlich einen Titel an."
+      "message": "Google Books/Open Library kennt die ISBN {isbn} nicht. Gib zusätzlich einen Titel an."
     },
     "invalid_rating": {
       "message": "Die Bewertung muss zwischen 1 und 5 liegen."
@@ -148,6 +148,17 @@
     },
     "not_loaded": {
       "message": "Die Bücher-Integration ist nicht geladen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Buchsuche",
+        "description": "Die Suche nutzt Google Books und Open Library ohne Anmeldung. Wenn Google Books die Abfragen einmal begrenzt, kannst du hier einen kostenlosen API-Schlüssel eintragen (Google Cloud Console, „Books API“). Leer lassen ist in Ordnung.",
+        "data": {
+          "google_books_api_key": "Google-Books-API-Schlüssel (optional)"
+        }
+      }
     }
   }
 }

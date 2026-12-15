@@ -2,7 +2,7 @@
 
 from homeassistant.components import frontend
 
-from custom_components.books.const import OPEN_LIBRARY_SEARCH_URL
+from custom_components.books.const import GOOGLE_BOOKS_URL, OPEN_LIBRARY_SEARCH_URL
 
 RESULTS = {
     "docs": [
@@ -33,6 +33,7 @@ async def test_panel_registered(hass, setup_entry, hass_client):
 
 async def test_websocket_flow(hass, setup_entry, hass_ws_client, aioclient_mock):
     aioclient_mock.get(OPEN_LIBRARY_SEARCH_URL, json=RESULTS)
+    aioclient_mock.get(GOOGLE_BOOKS_URL, status=500)  # eine Quelle darf ausfallen
     ws = await hass_ws_client(hass)
 
     await ws.send_json({"id": 1, "type": "books/subscribe"})

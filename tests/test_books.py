@@ -6,19 +6,11 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 import pytest
 
-from custom_components.books.const import DOMAIN, OPEN_LIBRARY_SEARCH_URL
-
-HOBBIT = {
-    "docs": [
-        {
-            "title": "Der Hobbit",
-            "author_name": ["J. R. R. Tolkien"],
-            "number_of_pages_median": 300,
-            "cover_i": 12345,
-            "isbn": ["3423715920", "9783423715928"],
-        }
-    ]
-}
+from custom_components.books.const import (
+    DOMAIN,
+    GOOGLE_BOOKS_URL,
+    OPEN_LIBRARY_SEARCH_URL,
+)
 
 WANT = "todo.bucher_will_lesen"
 READING = "todo.bucher_lese_gerade"
@@ -50,8 +42,7 @@ async def test_config_flow(hass):
     assert result["type"] is FlowResultType.ABORT
 
 
-async def test_full_reading_cycle(hass, setup_entry, aioclient_mock):
-    aioclient_mock.get(OPEN_LIBRARY_SEARCH_URL, json=HOBBIT)
+async def test_full_reading_cycle(hass, setup_entry, mock_sources):
 
     for entity in (WANT, READING, READ, ABANDONED):
         assert hass.states.get(entity) is not None, entity
@@ -142,8 +133,7 @@ async def test_full_reading_cycle(hass, setup_entry, aioclient_mock):
     assert hass.states.get(ABANDONED).state == "0"
 
 
-async def test_add_via_todo_and_persist(hass, setup_entry, aioclient_mock):
-    aioclient_mock.get(OPEN_LIBRARY_SEARCH_URL, json=HOBBIT)
+async def test_add_via_todo_and_persist(hass, setup_entry, mock_sources):
     await hass.services.async_call(
         TODO_DOMAIN, "add_item", {"item": "der hobbit"},
         target={"entity_id": READING}, blocking=True,
@@ -161,6 +151,7 @@ async def test_add_via_todo_and_persist(hass, setup_entry, aioclient_mock):
 
 async def test_offline_and_errors(hass, setup_entry, aioclient_mock):
     aioclient_mock.get(OPEN_LIBRARY_SEARCH_URL, status=500)
+    aioclient_mock.get(GOOGLE_BOOKS_URL, status=429)
     # Ohne Open Library: Titel reicht
     res = await hass.services.async_call(
         DOMAIN, "add_book", {"title": "Mein Notizbuch", "pages": 120},

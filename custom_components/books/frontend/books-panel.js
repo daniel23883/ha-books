@@ -13,6 +13,15 @@ const esc = (value) =>
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[c]);
 
+const normalize = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/ß/g, "ss")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
 const stars = (rating) =>
   rating ? "★".repeat(rating) + "☆".repeat(5 - rating) : "";
 
@@ -140,6 +149,24 @@ const STYLE = `
   .muted { color: var(--secondary-text-color); font-size: 13px; }
   .error { color: var(--error-color, #db4437); margin-top: 8px; }
   ha-icon { --mdc-icon-size: 22px; }
+  .chips { display: flex; gap: 8px; align-items: center; margin: 10px 0 6px; flex-wrap: wrap; }
+  .chip {
+    background: transparent; color: var(--primary-text-color); border: 1px solid var(--divider-color);
+    border-radius: 16px; padding: 4px 12px; font-size: 13px;
+  }
+  .chip.active { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid var(--divider-color); border-top-color: var(--primary-color);
+    animation: spin .8s linear infinite;
+  }
+  .spinner[hidden] { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .results { max-height: 46vh; overflow-y: auto; }
+  .result:disabled { opacity: .6; cursor: default; }
+  .badge { font-size: 12px; color: var(--primary-color); white-space: nowrap; flex: none; }
+  .badge.done { color: var(--secondary-text-color); }
+  .ok { color: var(--success-color, #43a047); margin-top: 8px; font-size: 14px; }
 `;
 
 class BooksPanel extends HTMLElement {
@@ -469,101 +496,185 @@ class BooksPanel extends HTMLElement {
 
   // ---------- Hinzufügen ----------
 
+  _inLibrary(result) {
+    const key = (r) =>
+      normalize(String(r.title).split(/[:–—]| - /)[0]) + "|" +
+      normalize(String(r.author || "").split(",")[0]).split(" ").pop();
+    const isbn = result.isbn;
+    const k = key(result);
+    return this._data.books.some(
+      (b) => (isbn && b.isbn && b.isbn === isbn) || key(b) === k
+    );
+  }
+
   _openAdd() {
-    this._dialog = { type: "add", results: [], selected: null };
+    this._lang = this._lang || "de";
+    this._dialog = { type: "add", results: [], seq: 0, added: new Set() };
     const defaultStatus = this._tab;
     const dlg = this._showDialog(`
       <h2>Buch hinzufügen</h2>
-      <form id="search-form" class="row">
-        <input type="search" id="query" placeholder="Titel, Autor oder ISBN" autofocus>
-        <button type="submit">Suchen</button>
-      </form>
-      <div class="muted" id="hint" style="margin-top:8px">Die Buchdaten kommen von Open Library.</div>
+      <div class="row">
+        <input type="search" id="query" placeholder="Titel, Autor oder ISBN" autocomplete="off" autofocus>
+      </div>
+      <div class="chips" id="chips">
+        <button type="button" class="chip" data-lang="de">Deutsch bevorzugen</button>
+        <button type="button" class="chip" data-lang="all">Alle Sprachen</button>
+        <span class="spinner" id="spinner" hidden></span>
+      </div>
+      <div class="muted" id="hint">Die Suche startet beim Tippen. Ein Klick auf ein Buch fügt es hinzu.</div>
       <div class="results" id="results"></div>
       <div class="actions">
         <div class="row" style="flex:1; min-width:200px">
-          <label class="muted" for="target" style="white-space:nowrap">In Liste</label>
+          <label class="muted" for="target" style="white-space:nowrap">Hinzufügen zu</label>
           <select id="target">
             ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === defaultStatus ? "selected" : ""}>${s.label}</option>`).join("")}
           </select>
         </div>
         <div class="row">
-          <button class="flat" id="manual" title="Ohne Treffer, nur mit dem eingegebenen Titel">Ohne Suche anlegen</button>
-          <button id="confirm" disabled>Hinzufügen</button>
+          <button class="flat" id="manual" title="Legt das Buch nur mit dem eingegebenen Titel an">Nur mit Titel anlegen</button>
+          <button id="done">Fertig</button>
         </div>
       </div>
+      <div class="ok" id="ok"></div>
       <div class="error" id="err"></div>
     `);
+    dlg.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") this._closeDialog();
+    });
     const query = dlg.querySelector("#query");
+    const hint = dlg.querySelector("#hint");
+    const resultsEl = dlg.querySelector("#results");
+    const spinner = dlg.querySelector("#spinner");
+    const errEl = dlg.querySelector("#err");
+    const okEl = dlg.querySelector("#ok");
     setTimeout(() => query.focus(), 50);
 
-    dlg.querySelector("#search-form").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const q = query.value.trim();
-      if (!q) return;
-      const resultsEl = dlg.querySelector("#results");
-      dlg.querySelector("#err").textContent = "";
-      dlg.querySelector("#hint").textContent = "Suche …";
-      resultsEl.innerHTML = "";
-      this._dialog.selected = null;
-      dlg.querySelector("#confirm").disabled = true;
-      try {
-        const { results } = await this._ws({ type: "books/search", query: q });
-        if (this._dialog?.type !== "add") return;
-        this._dialog.results = results;
-        dlg.querySelector("#hint").textContent = results.length
-          ? "Wähle das passende Buch aus."
-          : "Nichts gefunden. Du kannst das Buch auch ohne Suche anlegen.";
-        resultsEl.innerHTML = results.map((r, i) => `
-          <button type="button" class="result" data-i="${i}">
-            ${r.cover_url ? `<img src="${esc(r.cover_url.replace("-L.jpg", "-S.jpg"))}" alt="" loading="lazy">` : `<div class="ph">${esc(r.title)}</div>`}
+    const markChips = () =>
+      dlg.querySelectorAll(".chip").forEach((c) =>
+        c.classList.toggle("active", c.dataset.lang === this._lang)
+      );
+    markChips();
+
+    const meta = (r) => {
+      const parts = [];
+      if (r.year) parts.push(r.year);
+      if (r.pages) parts.push(`${r.pages} Seiten`);
+      if (r.language === "de") parts.push("Deutsch");
+      else if (r.language) parts.push(r.language.toUpperCase());
+      return parts.join(" · ");
+    };
+
+    const renderResults = () => {
+      const results = this._dialog.results;
+      resultsEl.innerHTML = results.map((r, i) => {
+        const have = this._inLibrary(r);
+        const added = this._dialog.added.has(i);
+        return `
+          <button type="button" class="result" data-i="${i}" ${have || added ? "disabled" : ""}>
+            ${r.cover_url ? `<img src="${esc(r.cover_url)}" alt="" loading="lazy">` : `<div class="ph">${esc(r.title)}</div>`}
             <div class="info">
               <div class="ttl">${esc(r.title)}</div>
               <div class="sub">${esc(r.author || "Autor unbekannt")}</div>
-              <div class="muted">${r.pages ? `${r.pages} Seiten` : ""}${r.isbn ? ` · ISBN ${esc(r.isbn)}` : ""}</div>
+              <div class="muted">${esc(meta(r))}${r.isbn ? ` · ISBN ${esc(r.isbn)}` : ""}</div>
             </div>
-          </button>`).join("");
-        resultsEl.querySelectorAll(".result").forEach((el) =>
-          el.addEventListener("click", () => {
-            resultsEl.querySelectorAll(".result").forEach((x) => x.classList.remove("selected"));
-            el.classList.add("selected");
-            this._dialog.selected = +el.dataset.i;
-            dlg.querySelector("#confirm").disabled = false;
-          })
-        );
+            <div class="badge ${have || added ? "done" : ""}">${added ? "✓ Hinzugefügt" : have ? "✓ In deiner Bibliothek" : "+ Hinzufügen"}</div>
+          </button>`;
+      }).join("");
+      resultsEl.querySelectorAll(".result").forEach((el) =>
+        el.addEventListener("click", () => addResult(+el.dataset.i))
+      );
+    };
+
+    const search = async () => {
+      const q = query.value.trim();
+      errEl.textContent = "";
+      if (q.length < 2) {
+        this._dialog.results = [];
+        resultsEl.innerHTML = "";
+        hint.textContent = "Die Suche startet beim Tippen. Ein Klick auf ein Buch fügt es hinzu.";
+        spinner.hidden = true;
+        return;
+      }
+      const seq = ++this._dialog.seq;
+      spinner.hidden = false;
+      try {
+        const { results } = await this._ws({ type: "books/search", query: q, language: this._lang });
+        if (this._dialog?.type !== "add" || seq !== this._dialog.seq) return;
+        this._dialog.results = results;
+        this._dialog.added = new Set();
+        hint.innerHTML = results.length
+          ? `${results.length} Treffer. Ein Klick fügt das Buch hinzu.`
+          : `Nichts gefunden. Probiere nur den Titel oder die ISBN${this._lang === "de" ? ', oder <a href="#" id="all-langs">suche in allen Sprachen</a>' : ""}.`;
+        dlg.querySelector("#all-langs")?.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          this._lang = "all";
+          markChips();
+          search();
+        });
+        renderResults();
       } catch (err) {
-        dlg.querySelector("#hint").textContent = "";
-        dlg.querySelector("#err").textContent = err.message || String(err);
+        if (seq !== this._dialog?.seq) return;
+        hint.textContent = "";
+        errEl.textContent = err.message || String(err);
+      } finally {
+        if (seq === this._dialog?.seq) spinner.hidden = true;
+      }
+    };
+
+    let timer = null;
+    query.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(search, 400);
+    });
+    query.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        clearTimeout(timer);
+        search();
       }
     });
+    dlg.querySelectorAll(".chip").forEach((chip) =>
+      chip.addEventListener("click", () => {
+        this._lang = chip.dataset.lang;
+        markChips();
+        search();
+      })
+    );
 
-    const add = async (data) => {
+    const add = async (data, label) => {
       const status = dlg.querySelector("#target").value;
+      errEl.textContent = "";
       try {
         await this._ws({ type: "books/add", status, ...data });
         this._tab = status;
         this._tabChosen = true;
-        this._closeDialog();
+        okEl.textContent = `„${label}“ wurde zu „${STATUS_LABEL[status]}“ hinzugefügt.`;
         this._renderMain();
+        return true;
       } catch (err) {
-        dlg.querySelector("#err").textContent = err.message || String(err);
+        errEl.textContent = err.message || String(err);
+        return false;
       }
     };
-    dlg.querySelector("#confirm").addEventListener("click", () => {
-      const r = this._dialog.results[this._dialog.selected];
+    const addResult = async (i) => {
+      const r = this._dialog.results[i];
       if (!r) return;
       const data = { title: r.title };
       for (const key of ["author", "pages", "isbn", "cover_url"]) if (r[key]) data[key] = r[key];
-      add(data);
-    });
-    dlg.querySelector("#manual").addEventListener("click", () => {
+      if (await add(data, r.title)) {
+        this._dialog.added.add(i);
+        renderResults();
+      }
+    };
+    dlg.querySelector("#manual").addEventListener("click", async () => {
       const title = query.value.trim();
       if (!title) {
-        dlg.querySelector("#err").textContent = "Bitte zuerst einen Titel eingeben.";
+        errEl.textContent = "Bitte zuerst einen Titel eingeben.";
         return;
       }
-      add({ title });
+      if (await add({ title }, title)) query.select();
     });
+    dlg.querySelector("#done").addEventListener("click", () => this._closeDialog());
   }
 }
 

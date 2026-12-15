@@ -94,6 +94,7 @@ class BookLibrary:
             hass, STORAGE_VERSION, f"{STORAGE_KEY}.{entry_id}"
         )
         self._books: dict[str, Book] = {}
+        self.google_api_key: str | None = None
 
     async def async_load(self) -> None:
         """Bücher aus dem Speicher laden."""

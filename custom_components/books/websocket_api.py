@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import SIGNAL_UPDATED, STATUSES, STATUS_WANT
 from .library import BookLibrary, get_library
-from .openlibrary import OpenLibraryError, async_search
+from .search import SearchError, async_search
 
 
 @callback
@@ -74,17 +74,32 @@ def ws_subscribe(
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "books/search", vol.Required("query"): str}
+    {
+        vol.Required("type"): "books/search",
+        vol.Required("query"): vol.All(str, vol.Length(max=200)),
+        vol.Optional("language", default="de"): vol.In(("de", "all")),
+    }
 )
 @websocket_api.async_response
 async def ws_search(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Bei Open Library suchen."""
+    """Bei Google Books und Open Library suchen."""
+    if (library := _library(connection, msg["id"], hass)) is None:
+        return
     try:
-        results = await async_search(hass, msg["query"])
-    except OpenLibraryError as err:
-        connection.send_error(msg["id"], "open_library", f"Open Library nicht erreichbar: {err}")
+        results = await async_search(
+            hass,
+            msg["query"],
+            language=msg["language"],
+            api_key=library.google_api_key,
+        )
+    except SearchError:
+        connection.send_error(
+            msg["id"],
+            "search_failed",
+            "Die Buchsuche ist gerade nicht erreichbar. Bitte später noch einmal versuchen.",
+        )
         return
     connection.send_result(msg["id"], {"results": [asdict(r) for r in results]})
 
