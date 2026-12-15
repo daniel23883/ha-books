@@ -17,6 +17,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     DOMAIN,
+    FORMAT_AUDIOBOOK,
+    FORMAT_PAPER,
+    FORMATS,
     SIGNAL_UPDATED,
     STATUS_READ,
     STATUS_READING,
@@ -46,6 +49,7 @@ class Book:
     finished: str | None = None
     status_changed: str | None = None
     notes: str = ""
+    format: str = FORMAT_PAPER
 
     @property
     def progress(self) -> float | None:
@@ -58,7 +62,9 @@ class Book:
 
     @property
     def pages_read(self) -> int:
-        """Gelesene Seiten dieses Buchs."""
+        """Gelesene Seiten dieses Buchs (Hörbücher haben keine Seiten)."""
+        if self.format == FORMAT_AUDIOBOOK:
+            return 0
         if self.status == STATUS_READ:
             return self.pages or self.current_page
         return self.current_page
@@ -170,6 +176,7 @@ class BookLibrary:
         isbn: str | None = None,
         pages: int | None = None,
         cover_url: str | None = None,
+        format: str = FORMAT_PAPER,  # noqa: A002
     ) -> Book:
         """Ein Buch hinzufügen."""
         if isbn:
@@ -181,6 +188,10 @@ class BookLibrary:
                         translation_key="book_exists",
                         translation_placeholders={"title": book.title},
                     )
+        if format not in FORMATS:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_format"
+            )
         book = Book(
             id=uuid4().hex,
             title=title,
@@ -189,6 +200,7 @@ class BookLibrary:
             isbn=isbn,
             pages=pages,
             cover_url=cover_url,
+            format=format,
         )
         self._apply_status(book, status, initial=True)
         self._books[book.id] = book
@@ -222,6 +234,16 @@ class BookLibrary:
             self._apply_status(book, STATUS_READING)
         if book.pages and page >= book.pages:
             self._apply_status(book, STATUS_READ)
+        self._changed()
+
+    @callback
+    def set_format(self, book: Book, format: str) -> None:  # noqa: A002
+        """Papierbuch, E-Book oder Hörbuch."""
+        if format not in FORMATS:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_format"
+            )
+        book.format = format
         self._changed()
 
     @callback

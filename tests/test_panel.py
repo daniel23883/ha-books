@@ -102,3 +102,15 @@ async def test_websocket_flow(hass, setup_entry, hass_ws_client, aioclient_mock)
     msgs = [await ws.receive_json() for _ in range(2)]
     assert next(m for m in msgs if m.get("id") == 7)["success"]
     assert next(m for m in msgs if m.get("id") == 1)["event"]["books"] == []
+
+
+async def test_websocket_format(hass, setup_entry, hass_ws_client):
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "books/add", "title": "Hörspiel", "format": "audiobook"})
+    res = await ws.receive_json()
+    assert res["result"]["book"]["format"] == "audiobook"
+    book_id = res["result"]["book"]["id"]
+    await ws.send_json({"id": 2, "type": "books/update", "book_id": book_id, "format": "ebook"})
+    assert (await ws.receive_json())["result"]["book"]["format"] == "ebook"
+    await ws.send_json({"id": 3, "type": "books/update", "book_id": book_id, "format": "x"})
+    assert not (await ws.receive_json())["success"]

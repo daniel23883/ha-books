@@ -51,6 +51,13 @@
         "read": "Read",
         "abandoned": "Abandoned"
       }
+    },
+    "format": {
+      "options": {
+        "paper": "Paperback / hardcover",
+        "ebook": "E-book",
+        "audiobook": "Audiobook"
+      }
     }
   },
   "services": {
@@ -81,6 +88,10 @@
         "lookup": {
           "name": "Look up on Google Books/Open Library",
           "description": "Fill in metadata automatically."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Paper book, e-book or audiobook."
         }
       }
     },
@@ -100,7 +111,7 @@
     },
     "set_page": {
       "name": "Set page",
-      "description": "Sets the current page. From page 1 the book moves to \"Currently reading\", on the last page to \"Read\".",
+      "description": "Sets the current page (minute for audiobooks). From page 1 the book moves to 'Currently reading', on the last page to 'Read'.",
       "fields": {
         "book": {
           "name": "Book",
@@ -123,6 +134,20 @@
         "rating": {
           "name": "Stars",
           "description": "1 to 5, 0 removes the rating."
+        }
+      }
+    },
+    "set_format": {
+      "name": "Change format",
+      "description": "Changes a book's format (paper, e-book, audiobook).",
+      "fields": {
+        "book": {
+          "name": "Book",
+          "description": "Title, ISBN or ID of the book."
+        },
+        "format": {
+          "name": "Format",
+          "description": "New format."
         }
       }
     }
@@ -148,6 +173,9 @@
     },
     "not_loaded": {
       "message": "The books integration is not loaded."
+    },
+    "invalid_format": {
+      "message": "The format must be paper, ebook or audiobook."
     }
   },
   "options": {

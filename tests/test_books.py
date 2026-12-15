@@ -177,3 +177,46 @@ async def test_offline_and_errors(hass, setup_entry, aioclient_mock):
         blocking=True, return_response=True,
     )
     assert res["book"]["rating"] is None
+
+
+async def test_formats(hass, setup_entry, mock_sources):
+    # Standard ist Papierbuch, Hörbücher übernehmen keine Seitenzahl aus der Suche
+    res = await hass.services.async_call(
+        DOMAIN, "add_book", {"isbn": "9783423715928", "format": "audiobook"},
+        blocking=True, return_response=True,
+    )
+    book = res["book"]
+    assert book["format"] == "audiobook"
+    assert book["pages"] is None
+
+    res = await hass.services.async_call(
+        DOMAIN, "add_book", {"title": "Ein Papierbuch", "lookup": False},
+        blocking=True, return_response=True,
+    )
+    assert res["book"]["format"] == "paper"
+
+    # Format ändern, Hörbuch-Minuten zählen nicht als Seiten
+    await hass.services.async_call(
+        DOMAIN, "set_status", {"book": "Der Hobbit", "status": "reading"}, blocking=True
+    )
+    await hass.services.async_call(
+        DOMAIN, "set_page", {"book": "Der Hobbit", "page": 90}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.bucher_seiten_gesamt").state == "0"
+    reading = await items(hass, READING)
+    assert "Hörbuch" in reading[0]["description"]
+    assert "Minute 90" in reading[0]["description"]
+
+    await hass.services.async_call(
+        DOMAIN, "set_format", {"book": "Der Hobbit", "format": "ebook"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.bucher_seiten_gesamt").state == "90"
+    reading = await items(hass, READING)
+    assert "E-Book" in reading[0]["description"]
+
+    with pytest.raises(Exception):
+        await hass.services.async_call(
+            DOMAIN, "set_format", {"book": "Der Hobbit", "format": "papyrus"}, blocking=True
+        )

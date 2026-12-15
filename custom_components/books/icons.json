@@ -17,6 +17,7 @@
     "add_book": { "service": "mdi:book-plus" },
     "set_status": { "service": "mdi:book-arrow-right" },
     "set_page": { "service": "mdi:book-open-page-variant" },
+    "set_format": { "service": "mdi:headphones" },
     "rate": { "service": "mdi:star" }
   }
 }

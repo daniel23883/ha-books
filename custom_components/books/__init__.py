@@ -24,6 +24,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import (
     ATTR_AUTHOR,
     ATTR_BOOK,
+    ATTR_FORMAT,
     ATTR_ISBN,
     ATTR_LOOKUP,
     ATTR_PAGE,
@@ -33,8 +34,12 @@ from .const import (
     ATTR_TITLE,
     CONF_GOOGLE_API_KEY,
     DOMAIN,
+    FORMAT_AUDIOBOOK,
+    FORMAT_PAPER,
+    FORMATS,
     SERVICE_ADD_BOOK,
     SERVICE_RATE,
+    SERVICE_SET_FORMAT,
     SERVICE_SET_PAGE,
     SERVICE_SET_STATUS,
     STATUS_WANT,
@@ -53,7 +58,7 @@ PANEL_URL_PATH = "books"
 PANEL_COMPONENT = "books-panel"
 STATIC_URL = "/books_static"
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 type BooksConfigEntry = ConfigEntry[BookLibrary]
 
@@ -65,6 +70,7 @@ ADD_BOOK_SCHEMA = vol.All(
             vol.Optional(ATTR_AUTHOR): cv.string,
             vol.Optional(ATTR_PAGES): vol.All(vol.Coerce(int), vol.Range(min=1)),
             vol.Optional(ATTR_STATUS, default=STATUS_WANT): vol.In(STATUSES),
+            vol.Optional(ATTR_FORMAT, default=FORMAT_PAPER): vol.In(FORMATS),
             vol.Optional(ATTR_LOOKUP, default=True): cv.boolean,
         }
     ),
@@ -72,6 +78,9 @@ ADD_BOOK_SCHEMA = vol.All(
 )
 SET_STATUS_SCHEMA = vol.Schema(
     {vol.Required(ATTR_BOOK): cv.string, vol.Required(ATTR_STATUS): vol.In(STATUSES)}
+)
+SET_FORMAT_SCHEMA = vol.Schema(
+    {vol.Required(ATTR_BOOK): cv.string, vol.Required(ATTR_FORMAT): vol.In(FORMATS)}
 )
 SET_PAGE_SCHEMA = vol.Schema(
     {
@@ -105,6 +114,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             author=call.data.get(ATTR_AUTHOR),
             pages=call.data.get(ATTR_PAGES),
             status=call.data[ATTR_STATUS],
+            format=call.data[ATTR_FORMAT],
             lookup=call.data[ATTR_LOOKUP],
         )
         return {"book": book.as_dict()}
@@ -113,6 +123,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         library = get_library(hass)
         book = library.find(call.data[ATTR_BOOK])
         library.set_status(book, call.data[ATTR_STATUS])
+        return {"book": book.as_dict()}
+
+    async def set_format(call: ServiceCall) -> ServiceResponse:
+        library = get_library(hass)
+        book = library.find(call.data[ATTR_BOOK])
+        library.set_format(book, call.data[ATTR_FORMAT])
         return {"book": book.as_dict()}
 
     async def set_page(call: ServiceCall) -> ServiceResponse:
@@ -131,6 +147,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name, handler, schema in (
         (SERVICE_ADD_BOOK, add_book, ADD_BOOK_SCHEMA),
         (SERVICE_SET_STATUS, set_status, SET_STATUS_SCHEMA),
+        (SERVICE_SET_FORMAT, set_format, SET_FORMAT_SCHEMA),
         (SERVICE_SET_PAGE, set_page, SET_PAGE_SCHEMA),
         (SERVICE_RATE, rate, RATE_SCHEMA),
     ):
@@ -179,6 +196,7 @@ async def async_add_book(
     author: str | None = None,
     pages: int | None = None,
     status: str = STATUS_WANT,
+    format: str = FORMAT_PAPER,  # noqa: A002
     lookup: bool = True,
 ) -> Book:
     """Buch anlegen und dabei Metadaten von Open Library ergänzen."""
@@ -209,6 +227,9 @@ async def async_add_book(
         status=status,
         author=author or (info.author if info else None),
         isbn=isbn or (info.isbn if info else None),
-        pages=pages or (info.pages if info else None),
+        # Bei Hörbüchern sind Seitenzahlen aus der Suche bedeutungslos.
+        pages=pages
+        or (info.pages if info and format != FORMAT_AUDIOBOOK else None),
         cover_url=info.cover_url if info else None,
+        format=format,
     )

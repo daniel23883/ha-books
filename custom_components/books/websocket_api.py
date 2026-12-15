@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from .const import SIGNAL_UPDATED, STATUSES, STATUS_WANT
+from .const import FORMAT_PAPER, FORMATS, SIGNAL_UPDATED, STATUSES, STATUS_WANT
 from .library import BookLibrary, get_library
 from .search import SearchError, async_search
 
@@ -36,6 +36,7 @@ def _snapshot(library: BookLibrary) -> dict[str, Any]:
             "books_this_year": len(this_year),
             "pages_this_year": sum(b.pages_read for b in this_year),
             "pages_total": library.pages_total,
+            "formats": FORMATS,
             "current_book_id": current.id if current else None,
         },
     }
@@ -116,6 +117,7 @@ _COVER = vol.Any(None, vol.All(str, vol.Match(r"^https://")))
         vol.Optional("isbn"): vol.Any(None, str),
         vol.Optional("cover_url"): _COVER,
         vol.Optional("status", default=STATUS_WANT): vol.In(STATUSES),
+        vol.Optional("format", default=FORMAT_PAPER): vol.In(FORMATS),
     }
 )
 @callback
@@ -133,6 +135,7 @@ def ws_add(
             isbn=msg.get("isbn"),
             cover_url=msg.get("cover_url"),
             status=msg["status"],
+            format=msg["format"],
         )
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "add_failed", str(err))
@@ -145,6 +148,7 @@ def ws_add(
         vol.Required("type"): "books/update",
         vol.Required("book_id"): str,
         vol.Optional("status"): vol.In(STATUSES),
+        vol.Optional("format"): vol.In(FORMATS),
         vol.Optional("page"): vol.All(int, vol.Range(min=0)),
         vol.Optional("rating"): vol.All(int, vol.Range(min=0, max=5)),
         vol.Optional("notes"): vol.All(str, vol.Length(max=10000)),
@@ -173,6 +177,8 @@ def ws_update(
                 pages=msg.get("pages"),
                 notes=msg.get("notes"),
             )
+        if "format" in msg:
+            library.set_format(book, msg["format"])
         if "status" in msg:
             library.set_status(book, msg["status"])
         if "page" in msg:

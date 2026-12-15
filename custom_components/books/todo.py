@@ -16,6 +16,8 @@ from . import BooksConfigEntry, async_add_book
 from .const import (
     CHECK_TRANSITIONS,
     DOMAIN,
+    FORMAT_AUDIOBOOK,
+    FORMAT_EBOOK,
     STATUS_READ,
     STATUSES,
     UNCHECK_TRANSITION,
@@ -37,17 +39,23 @@ async def async_setup_entry(
 def describe(book: Book) -> str:
     """Kurzbeschreibung für die Listenansicht."""
     parts: list[str] = []
+    audio = book.format == FORMAT_AUDIOBOOK
+    unit, unit_plural = ("Minute", "Minuten") if audio else ("Seite", "Seiten")
     if book.author:
         parts.append(book.author)
+    if audio:
+        parts.append("Hörbuch")
+    elif book.format == FORMAT_EBOOK:
+        parts.append("E-Book")
     if book.pages:
         if book.status == STATUS_READ or not book.current_page:
-            parts.append(f"{book.pages} Seiten")
+            parts.append(f"{book.pages} {unit_plural}")
         else:
             parts.append(
-                f"Seite {book.current_page} von {book.pages} ({book.progress:.0f} %)"
+                f"{unit} {book.current_page} von {book.pages} ({book.progress:.0f} %)"
             )
     elif book.current_page:
-        parts.append(f"Seite {book.current_page}")
+        parts.append(f"{unit} {book.current_page}")
     if book.rating:
         parts.append("★" * book.rating + "☆" * (5 - book.rating))
     return " · ".join(parts)

@@ -51,6 +51,13 @@
         "read": "Gelesen",
         "abandoned": "Abgebrochen"
       }
+    },
+    "format": {
+      "options": {
+        "paper": "Papierbuch",
+        "ebook": "E-Book",
+        "audiobook": "Hörbuch"
+      }
     }
   },
   "services": {
@@ -81,6 +88,10 @@
         "lookup": {
           "name": "Bei Google Books/Open Library suchen",
           "description": "Metadaten automatisch ergänzen."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Papierbuch, E-Book oder Hörbuch."
         }
       }
     },
@@ -100,7 +111,7 @@
     },
     "set_page": {
       "name": "Seite eintragen",
-      "description": "Trägt die aktuelle Seite ein. Ab Seite 1 wandert das Buch nach „Lese gerade“, auf der letzten Seite nach „Gelesen“.",
+      "description": "Trägt die aktuelle Seite ein (bei Hörbüchern die Minute). Ab Seite 1 wandert das Buch nach „Lese gerade“, auf der letzten Seite nach „Gelesen“.",
       "fields": {
         "book": {
           "name": "Buch",
@@ -123,6 +134,20 @@
         "rating": {
           "name": "Sterne",
           "description": "1 bis 5, 0 entfernt die Bewertung."
+        }
+      }
+    },
+    "set_format": {
+      "name": "Format ändern",
+      "description": "Ändert das Format eines Buchs (Papierbuch, E-Book, Hörbuch).",
+      "fields": {
+        "book": {
+          "name": "Buch",
+          "description": "Titel, ISBN oder ID des Buchs."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Neues Format."
         }
       }
     }
@@ -148,6 +173,9 @@
     },
     "not_loaded": {
       "message": "Die Bücher-Integration ist nicht geladen."
+    },
+    "invalid_format": {
+      "message": "Das Format muss Papierbuch, E-Book oder Hörbuch sein."
     }
   },
   "options": {

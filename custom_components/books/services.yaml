@@ -27,6 +27,15 @@ add_book:
             - reading
             - read
             - abandoned
+    format:
+      default: paper
+      selector:
+        select:
+          translation_key: format
+          options:
+            - paper
+            - ebook
+            - audiobook
     lookup:
       default: true
       selector:
@@ -80,3 +89,20 @@ rate:
           max: 5
           step: 1
           mode: slider
+
+set_format:
+  fields:
+    book:
+      required: true
+      example: "Der Herr der Ringe"
+      selector:
+        text:
+    format:
+      required: true
+      selector:
+        select:
+          translation_key: format
+          options:
+            - paper
+            - ebook
+            - audiobook

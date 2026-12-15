@@ -41,6 +41,7 @@ def _book_attrs(book) -> dict[str, Any]:
         "isbn": book.isbn,
         "page": book.current_page,
         "pages": book.pages,
+        "format": book.format,
         "progress": book.progress,
         "rating": book.rating,
         "cover_url": book.cover_url,

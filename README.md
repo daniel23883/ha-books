@@ -7,6 +7,9 @@ in Home Assistant gespeichert.
 
 ## Funktionen
 
+- **Format pro Buch:** Papierbuch, E-Book oder Hörbuch (bei Hörbüchern zählt der Fortschritt in Minuten).
+- **Lesestatistik** im Panel: Bücher und Seiten pro Monat oder Jahr, Ø Bewertung, Ø Lesedauer,
+  Verteilung nach Format und Bewertung, filterbar nach Jahr und Format.
 - **Eigener Menüpunkt „Bücher“ in der Seitenleiste** mit Regalansicht, Cover-Kacheln,
   Suche mit Trefferliste und Buchdetails (Status, Seite, Sterne, Notizen).
 - **Einrichtung über die Oberfläche**, ganz ohne YAML.
@@ -44,7 +47,10 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücher**:
   Treffer fügt das Buch zur gewählten Liste hinzu, das Fenster bleibt für weitere
   Bücher offen. Bücher, die du schon hast, sind markiert. Ohne Treffer geht es
   auch nur mit dem Titel.
-- **Ein Klick auf ein Buch** öffnet die Details: Liste wechseln, Seite per Schieberegler,
+- **Statistik:** Oben rechts zwischen „Regal“ und „Statistik“ umschalten. Jahr und Format
+  lassen sich filtern. Seiten und Bücher werden nach dem Monat des Abschlusses gezählt,
+  Hörbücher zählen nicht bei den Seiten, sondern als Hörzeit.
+- **Ein Klick auf ein Buch** öffnet die Details: Liste und Format wechseln, Seite per Schieberegler,
   1 bis 5 Sterne, Notizen, Löschen.
 
 Die To-do-Listen, Sensoren und Services unten funktionieren weiterhin für
@@ -72,6 +78,7 @@ action: books.add_book
 data:
   isbn: "978-3-423-71592-8"
   status: want_to_read   # want_to_read | reading | read | abandoned
+  format: ebook          # paper | ebook | audiobook (Standard: paper)
 
 # Aktuelle Seite eintragen (auf der letzten Seite wird das Buch "Gelesen")
 action: books.set_page
@@ -84,6 +91,12 @@ action: books.set_status
 data:
   book: Der Hobbit
   status: abandoned
+
+# Format ändern
+action: books.set_format
+data:
+  book: Der Hobbit
+  format: audiobook   # paper | ebook | audiobook
 
 # Bewerten (0 entfernt die Bewertung)
 action: books.rate

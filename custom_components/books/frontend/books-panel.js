@@ -6,6 +6,17 @@ const STATUSES = [
   { key: "read", label: "Gelesen", icon: "mdi:book-check" },
   { key: "abandoned", label: "Abgebrochen", icon: "mdi:book-cancel" },
 ];
+const FORMATS = [
+  { key: "paper", label: "Papierbuch", short: "Papier" },
+  { key: "ebook", label: "E-Book", short: "E-Book" },
+  { key: "audiobook", label: "Hörbuch", short: "Hörbuch" },
+];
+const FORMAT_LABEL = Object.fromEntries(FORMATS.map((f) => [f.key, f.label]));
+const isAudio = (book) => book.format === "audiobook";
+const unitOf = (book) =>
+  isAudio(book)
+    ? { one: "Minute", many: "Minuten", short: "Min." }
+    : { one: "Seite", many: "Seiten", short: "S." };
 const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s.key, s.label]));
 
 const esc = (value) =>
@@ -149,6 +160,37 @@ const STYLE = `
   .muted { color: var(--secondary-text-color); font-size: 13px; }
   .error { color: var(--error-color, #db4437); margin-top: 8px; }
   ha-icon { --mdc-icon-size: 22px; }
+  .short { display: none; }
+  @media (max-width: 560px) { .long { display: none; } .short { display: inline; } .toolbar .title { font-size: 18px; } }
+  .seg { display: flex; border: 1px solid rgba(255,255,255,.6); border-radius: 8px; overflow: hidden; }
+  .seg button { background: transparent; color: inherit; border-radius: 0; padding: 6px 12px; }
+  .seg button.active { background: rgba(255,255,255,.25); }
+  .row.two { gap: 12px; align-items: flex-start; }
+  .row.two .field { flex: 1; min-width: 0; }
+  .tile .cover { position: relative; }
+  .fmt {
+    position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.65); color: #fff;
+    font-size: 11px; padding: 2px 6px; border-radius: 4px;
+  }
+  .stats-controls { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 16px; align-items: center; }
+  .stats-controls .chips { margin: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .chart h3 { margin: 0 0 12px; font-size: 15px; font-weight: 500; }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .chart .axis { fill: var(--secondary-text-color); font-size: 11px; }
+  .chart .val { fill: var(--primary-text-color); font-size: 11px; }
+  .chart .bar-rect { fill: var(--primary-color); }
+  .chart .bar-rect.alt { fill: var(--accent-color, #ff9800); }
+  .hbar { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; margin: 6px 0; font-size: 14px; }
+  .hbar .track { height: 14px; border-radius: 7px; background: var(--divider-color, #ddd); overflow: hidden; }
+  .hbar .fill { height: 100%; background: var(--primary-color); }
+  .hbar .num { text-align: right; color: var(--secondary-text-color); }
+  .facts { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .facts li { padding: 6px 0; border-bottom: 1px solid var(--divider-color); display: flex; justify-content: space-between; gap: 12px; }
+  .facts li:last-child { border-bottom: none; }
+  .facts .k { color: var(--secondary-text-color); }
+  .facts .v { text-align: right; }
   .chips { display: flex; gap: 8px; align-items: center; margin: 10px 0 6px; flex-wrap: wrap; }
   .chip {
     background: transparent; color: var(--primary-text-color); border: 1px solid var(--divider-color);
@@ -248,8 +290,12 @@ class BooksPanel extends HTMLElement {
       <div class="toolbar">
         <ha-menu-button></ha-menu-button>
         <div class="title">${esc(this._panel?.title || "Bücher")}</div>
+        <div class="seg" id="views">
+          <button data-view="shelf" class="active">Regal</button>
+          <button data-view="stats">Statistik</button>
+        </div>
         <button class="flat" id="add" style="color:inherit">
-          <ha-icon icon="mdi:plus"></ha-icon> Buch hinzufügen
+          <span class="long">+ Buch hinzufügen</span><span class="short">+ Buch</span>
         </button>
       </div>
       <main id="main"></main>
@@ -259,6 +305,12 @@ class BooksPanel extends HTMLElement {
     menu.hass = this._hass;
     menu.narrow = this._narrow;
     this.shadowRoot.getElementById("add").addEventListener("click", () => this._openAdd());
+    this.shadowRoot.querySelectorAll("#views button").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        this._view = btn.dataset.view;
+        this._renderMain();
+      })
+    );
     this._renderMain();
   }
 
@@ -276,6 +328,13 @@ class BooksPanel extends HTMLElement {
   _renderMain() {
     const main = this.shadowRoot.getElementById("main");
     if (!main) return;
+    this.shadowRoot.querySelectorAll("#views button").forEach((b) =>
+      b.classList.toggle("active", b.dataset.view === (this._view || "shelf"))
+    );
+    if (this._view === "stats") {
+      this._renderStats(main);
+      return;
+    }
     const { books, stats } = this._data;
     const current = stats.current_book_id ? this._book(stats.current_book_id) : null;
     const counts = Object.fromEntries(STATUSES.map((s) => [s.key, 0]));
@@ -295,11 +354,11 @@ class BooksPanel extends HTMLElement {
           <div class="info">
             <div class="label">Aktuelles Buch</div>
             <div class="ttl">${esc(current.title)}</div>
-            <div class="sub">${esc(current.author || "")}</div>
+            <div class="sub">${esc(current.author || "")}${current.format !== "paper" ? ` · ${FORMAT_LABEL[current.format]}` : ""}</div>
             ${current.pages ? `
               <div class="bar"><div style="width:${current.progress || 0}%"></div></div>
-              <div class="sub">Seite ${current.current_page} von ${current.pages} · ${Math.round(current.progress || 0)} %</div>`
-              : `<div class="sub">Seite ${current.current_page}</div>`}
+              <div class="sub">${unitOf(current).one} ${current.current_page} von ${current.pages} · ${Math.round(current.progress || 0)} %</div>`
+              : `<div class="sub">${unitOf(current).one} ${current.current_page}</div>`}
           </div>
         </div>`
       : `
@@ -327,7 +386,7 @@ class BooksPanel extends HTMLElement {
         <div class="grid">
           ${shelf.map((b) => `
             <div class="tile" data-id="${esc(b.id)}">
-              <div class="cover">${this._coverHtml(b)}</div>
+              <div class="cover">${this._coverHtml(b)}${b.format !== "paper" ? `<span class="fmt">${esc(FORMAT_LABEL[b.format])}</span>` : ""}</div>
               <div class="ttl">${esc(b.title)}</div>
               <div class="sub">${esc(b.author || "")}</div>
               ${b.status === "reading" && b.pages ? `<div class="bar"><div style="width:${b.progress || 0}%"></div></div>` : ""}
@@ -373,6 +432,147 @@ class BooksPanel extends HTMLElement {
     return host.querySelector(".dialog");
   }
 
+  // ---------- Statistik ----------
+
+  _renderStats(main) {
+    const MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+    const all = this._data.books;
+    const yearOf = (iso) => new Date(iso).getFullYear();
+    const finished = all.filter((b) => b.status === "read" && b.finished);
+    const years = [...new Set(finished.map((b) => yearOf(b.finished)))].sort((a, b) => b - a);
+    const nowYear = new Date().getFullYear();
+    if (this._statYear === undefined) this._statYear = years.includes(nowYear) || !years.length ? nowYear : years[0];
+    this._statFmt = this._statFmt || "all";
+    const year = this._statYear;
+    const fmt = this._statFmt;
+
+    const inYear = (b, iso) => year === "all" || yearOf(iso) === year;
+    const yearScope = finished.filter((b) => inYear(b, b.finished));
+    const scope = yearScope.filter((b) => fmt === "all" || b.format === fmt);
+    const abandoned = all.filter(
+      (b) => b.status === "abandoned" && (fmt === "all" || b.format === fmt) &&
+        (year === "all" || (b.status_changed && yearOf(b.status_changed) === year))
+    );
+
+    const pagesOf = (b) => (isAudio(b) ? 0 : b.pages || 0);
+    const minutesOf = (b) => (isAudio(b) ? b.pages || 0 : 0);
+    const totalPages = scope.reduce((n, b) => n + pagesOf(b), 0);
+    const totalMinutes = scope.reduce((n, b) => n + minutesOf(b), 0);
+    const rated = scope.filter((b) => b.rating);
+    const avgRating = rated.length ? rated.reduce((n, b) => n + b.rating, 0) / rated.length : null;
+    const durations = scope
+      .filter((b) => b.started)
+      .map((b) => ({ b, days: (new Date(b.finished) - new Date(b.started)) / 86400000 }))
+      .filter((d) => d.days >= 1 / 24);
+    const avgDays = durations.length ? durations.reduce((n, d) => n + d.days, 0) / durations.length : null;
+    const num = (n, digits = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
+    const hours = (min) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")} min`;
+
+    // Balken: pro Monat (ein Jahr) oder pro Jahr (alle Jahre)
+    let labels, bucket;
+    if (year === "all") {
+      const ys = [...years].reverse();
+      labels = ys.map(String);
+      bucket = (b) => ys.indexOf(yearOf(b.finished));
+    } else {
+      labels = MONTHS;
+      bucket = (b) => new Date(b.finished).getMonth();
+    }
+    const per = (valueFn) => {
+      const out = labels.map(() => 0);
+      scope.forEach((b) => { const i = bucket(b); if (i >= 0) out[i] += valueFn(b); });
+      return out;
+    };
+    const bars = (values, titleFn, alt = false) => {
+      const W = 360, H = 170, top = 18, bottom = 22;
+      const max = Math.max(...values, 1);
+      const slot = W / values.length;
+      const bw = Math.min(slot * 0.68, 34);
+      const parts = values.map((v, i) => {
+        const h = Math.round(((H - top - bottom) * v) / max);
+        const x = i * slot + (slot - bw) / 2;
+        const y = H - bottom - h;
+        return `<g><title>${esc(labels[i])}: ${esc(titleFn(v))}</title>
+          <rect class="bar-rect ${alt ? "alt" : ""}" x="${x.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${Math.max(h, v ? 2 : 0)}" rx="3"></rect>
+          ${v ? `<text class="val" x="${(x + bw / 2).toFixed(1)}" y="${y - 4}" text-anchor="middle">${num(v, 1)}</text>` : ""}
+          <text class="axis" x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(labels[i])}</text></g>`;
+      });
+      return `<svg viewBox="0 0 ${W} ${H}" role="img">${parts.join("")}
+        <line x1="0" x2="${W}" y1="${H - bottom}" y2="${H - bottom}" stroke="var(--divider-color)"></line></svg>`;
+    };
+    const hbars = (rows) => {
+      const max = Math.max(...rows.map((r) => r.value), 1);
+      return rows.map((r) => `
+        <div class="hbar"><span>${esc(r.label)}</span>
+          <div class="track"><div class="fill" style="width:${(r.value / max) * 100}%"></div></div>
+          <span class="num">${r.value}</span></div>`).join("");
+    };
+
+    const bookCounts = per(() => 1);
+    const audioOnly = fmt === "audiobook";
+    const volume = per((b) => (audioOnly ? minutesOf(b) / 60 : pagesOf(b)));
+    const formatRows = FORMATS.map((f) => ({ label: f.label, value: yearScope.filter((b) => b.format === f.key).length }));
+    const ratingRows = [5, 4, 3, 2, 1].map((n) => ({ label: "★".repeat(n), value: rated.filter((b) => b.rating === n).length }));
+    const pagesBooks = scope.filter((b) => pagesOf(b) > 0).sort((a, b) => pagesOf(b) - pagesOf(a));
+    const byDays = [...durations].sort((a, b) => a.days - b.days);
+    const monthsSpan = year === "all" ? Math.max(labels.length * 12, 1) : (year === nowYear ? new Date().getMonth() + 1 : 12);
+    const dur = (d) => (d < 1 ? `${Math.round(d * 24)} Std.` : `${num(d, d < 10 ? 1 : 0)} Tage`);
+
+    const chip = (attr, value, label, active) =>
+      `<button type="button" class="chip ${active ? "active" : ""}" data-${attr}="${value}">${esc(label)}</button>`;
+
+    main.innerHTML = `
+      <div class="stats-controls">
+        <div class="chips">
+          ${years.map((y) => chip("year", y, y, y === year)).join("")}
+          ${years.length ? chip("year", "all", "Alle Jahre", year === "all") : chip("year", nowYear, nowYear, true)}
+        </div>
+        <div class="chips">
+          ${chip("sfmt", "all", "Alle Formate", fmt === "all")}
+          ${FORMATS.map((f) => chip("sfmt", f.key, f.short, fmt === f.key)).join("")}
+        </div>
+      </div>
+      ${finished.length === 0 ? `<div class="card empty">Noch keine gelesenen Bücher. Sobald du ein Buch auf „Gelesen“ setzt, erscheint hier deine Statistik.</div>` : `
+      <div class="kpis">
+        <div class="card"><div class="label">Bücher gelesen</div><div class="big">${scope.length}</div></div>
+        <div class="card"><div class="label">Seiten</div><div class="big">${num(totalPages)}</div></div>
+        ${totalMinutes ? `<div class="card"><div class="label">Hörzeit</div><div class="big" style="font-size:22px">${hours(totalMinutes)}</div></div>` : ""}
+        <div class="card"><div class="label">Ø Bewertung</div><div class="big">${avgRating ? `${num(avgRating, 1)} ★` : "–"}</div><div class="sub">${rated.length} bewertet</div></div>
+        <div class="card"><div class="label">Ø Lesedauer</div><div class="big">${avgDays ? dur(avgDays) : "–"}</div><div class="sub">${durations.length ? `bei ${durations.length} Büchern` : "noch keine Daten"}</div></div>
+        <div class="card"><div class="label">Abgebrochen</div><div class="big">${abandoned.length}</div></div>
+      </div>
+      <div class="charts">
+        <div class="card chart"><h3>Bücher ${year === "all" ? "pro Jahr" : `pro Monat ${year}`}</h3>
+          ${bars(bookCounts, (v) => `${v} ${v === 1 ? "Buch" : "Bücher"}`)}</div>
+        <div class="card chart"><h3>${audioOnly ? "Hörzeit in Stunden" : "Seiten"} ${year === "all" ? "pro Jahr" : `pro Monat ${year}`}</h3>
+          ${bars(volume, (v) => (audioOnly ? `${num(v, 1)} Stunden` : `${num(v)} Seiten`), true)}
+          ${!audioOnly && fmt === "all" ? `<div class="muted" style="margin-top:6px">Hörbücher zählen nicht bei den Seiten. Zugeordnet wird nach dem Monat des Abschlusses.</div>` : ""}</div>
+        <div class="card chart"><h3>Nach Format${year === "all" ? "" : ` ${year}`}</h3>${hbars(formatRows)}</div>
+        <div class="card chart"><h3>Bewertungen</h3>${rated.length ? hbars(ratingRows) : `<div class="muted">Noch keine Bewertungen in dieser Auswahl.</div>`}</div>
+        <div class="card chart"><h3>Auffälliges</h3>
+          <ul class="facts">
+            <li><span class="k">Bücher pro Monat im Schnitt</span><span class="v">${num(scope.length / monthsSpan, 1)}</span></li>
+            ${pagesBooks.length ? `<li><span class="k">Längstes Buch</span><span class="v">${esc(pagesBooks[0].title)} (${pagesOf(pagesBooks[0])} S.)</span></li>` : ""}
+            ${byDays.length ? `<li><span class="k">Schnellstgelesen</span><span class="v">${esc(byDays[0].b.title)} (${dur(byDays[0].days)})</span></li>
+            <li><span class="k">Am längsten gelesen</span><span class="v">${esc(byDays[byDays.length - 1].b.title)} (${dur(byDays[byDays.length - 1].days)})</span></li>` : ""}
+            ${!pagesBooks.length && !byDays.length ? `<li><span class="k">Keine Daten in dieser Auswahl</span></li>` : ""}
+          </ul></div>
+      </div>`}`;
+
+    main.querySelectorAll("[data-year]").forEach((el) =>
+      el.addEventListener("click", () => {
+        this._statYear = el.dataset.year === "all" ? "all" : +el.dataset.year;
+        this._renderMain();
+      })
+    );
+    main.querySelectorAll("[data-sfmt]").forEach((el) =>
+      el.addEventListener("click", () => {
+        this._statFmt = el.dataset.sfmt;
+        this._renderMain();
+      })
+    );
+  }
+
   // ---------- Buchdetail ----------
 
   _openDetail(id) {
@@ -387,17 +587,25 @@ class BooksPanel extends HTMLElement {
         <div>
           <div class="sub" style="margin-bottom:12px">
             ${esc(book.author || "Autor unbekannt")}
-            ${book.pages ? ` · ${book.pages} Seiten` : ""}
+            ${book.pages ? ` · ${book.pages} ${unitOf(book).many}` : ""}
             ${book.isbn ? ` · ISBN ${esc(book.isbn)}` : ""}
           </div>
-          <div class="field">
-            <label>Liste</label>
-            <select id="status">
-              ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === book.status ? "selected" : ""}>${s.label}</option>`).join("")}
-            </select>
+          <div class="row two">
+            <div class="field">
+              <label>Liste</label>
+              <select id="status">
+                ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === book.status ? "selected" : ""}>${s.label}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label>Format</label>
+              <select id="format">
+                ${FORMATS.map((f) => `<option value="${f.key}" ${f.key === book.format ? "selected" : ""}>${f.label}</option>`).join("")}
+              </select>
+            </div>
           </div>
           <div class="field">
-            <label>Aktuelle Seite <span id="pct"></span></label>
+            <label><span id="page-label">Aktuelle ${unitOf(book).one}</span> <span id="pct"></span></label>
             <div class="row">
               <input type="range" id="page-range" min="0" max="${max}" value="${book.current_page}">
               <input type="number" id="page-num" min="0" max="${max}" value="${book.current_page}">
@@ -439,6 +647,9 @@ class BooksPanel extends HTMLElement {
     dlg.querySelector("#status").addEventListener("change", (ev) =>
       this._update(id, { status: ev.target.value })
     );
+    dlg.querySelector("#format").addEventListener("change", (ev) =>
+      this._update(id, { format: ev.target.value })
+    );
     const notes = dlg.querySelector("#notes");
     const saveNotes = () => {
       const b = this._book(id);
@@ -473,6 +684,10 @@ class BooksPanel extends HTMLElement {
     );
     const status = dlg.querySelector("#status");
     if (status && this.shadowRoot.activeElement !== status) status.value = book.status;
+    const format = dlg.querySelector("#format");
+    if (format && this.shadowRoot.activeElement !== format) format.value = book.format;
+    const pageLabel = dlg.querySelector("#page-label");
+    if (pageLabel) pageLabel.textContent = `Aktuelle ${unitOf(book).one}`;
     const range = dlg.querySelector("#page-range");
     const num = dlg.querySelector("#page-num");
     if (range && this.shadowRoot.activeElement !== range && this.shadowRoot.activeElement !== num) {
@@ -525,9 +740,13 @@ class BooksPanel extends HTMLElement {
       <div class="results" id="results"></div>
       <div class="actions">
         <div class="row" style="flex:1; min-width:200px">
-          <label class="muted" for="target" style="white-space:nowrap">Hinzufügen zu</label>
+          <label class="muted" for="target" style="white-space:nowrap">Liste</label>
           <select id="target">
             ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === defaultStatus ? "selected" : ""}>${s.label}</option>`).join("")}
+          </select>
+          <label class="muted" for="fmt" style="white-space:nowrap">Format</label>
+          <select id="fmt">
+            ${FORMATS.map((f) => `<option value="${f.key}" ${f.key === (this._lastFormat || "paper") ? "selected" : ""}>${f.label}</option>`).join("")}
           </select>
         </div>
         <div class="row">
@@ -550,7 +769,7 @@ class BooksPanel extends HTMLElement {
     setTimeout(() => query.focus(), 50);
 
     const markChips = () =>
-      dlg.querySelectorAll(".chip").forEach((c) =>
+      dlg.querySelectorAll(".chip[data-lang]").forEach((c) =>
         c.classList.toggle("active", c.dataset.lang === this._lang)
       );
     markChips();
@@ -558,7 +777,7 @@ class BooksPanel extends HTMLElement {
     const meta = (r) => {
       const parts = [];
       if (r.year) parts.push(r.year);
-      if (r.pages) parts.push(`${r.pages} Seiten`);
+      if (r.pages && dlg.querySelector("#fmt")?.value !== "audiobook") parts.push(`${r.pages} Seiten`);
       if (r.language === "de") parts.push("Deutsch");
       else if (r.language) parts.push(r.language.toUpperCase());
       return parts.join(" · ");
@@ -633,7 +852,8 @@ class BooksPanel extends HTMLElement {
         search();
       }
     });
-    dlg.querySelectorAll(".chip").forEach((chip) =>
+    dlg.querySelector("#fmt").addEventListener("change", renderResults);
+    dlg.querySelectorAll(".chip[data-lang]").forEach((chip) =>
       chip.addEventListener("click", () => {
         this._lang = chip.dataset.lang;
         markChips();
@@ -643,9 +863,12 @@ class BooksPanel extends HTMLElement {
 
     const add = async (data, label) => {
       const status = dlg.querySelector("#target").value;
+      const format = dlg.querySelector("#fmt").value;
+      this._lastFormat = format;
+      if (format === "audiobook") delete data.pages;
       errEl.textContent = "";
       try {
-        await this._ws({ type: "books/add", status, ...data });
+        await this._ws({ type: "books/add", status, format, ...data });
         this._tab = status;
         this._tabChosen = true;
         okEl.textContent = `„${label}“ wurde zu „${STATUS_LABEL[status]}“ hinzugefügt.`;

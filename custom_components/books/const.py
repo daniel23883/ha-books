@@ -16,6 +16,11 @@ STATUS_ABANDONED: Final = "abandoned"
 
 STATUSES: Final = (STATUS_WANT, STATUS_READING, STATUS_READ, STATUS_ABANDONED)
 
+FORMAT_PAPER: Final = "paper"
+FORMAT_EBOOK: Final = "ebook"
+FORMAT_AUDIOBOOK: Final = "audiobook"
+FORMATS: Final = (FORMAT_PAPER, FORMAT_EBOOK, FORMAT_AUDIOBOOK)
+
 # Wohin ein Buch wandert, wenn es in einer Liste abgehakt wird.
 CHECK_TRANSITIONS: Final = {
     STATUS_WANT: STATUS_READING,
@@ -34,17 +39,19 @@ ATTR_STATUS: Final = "status"
 ATTR_PAGE: Final = "page"
 ATTR_RATING: Final = "rating"
 ATTR_LOOKUP: Final = "lookup"
+ATTR_FORMAT: Final = "format"
 
 SERVICE_ADD_BOOK: Final = "add_book"
 SERVICE_SET_STATUS: Final = "set_status"
 SERVICE_SET_PAGE: Final = "set_page"
 SERVICE_RATE: Final = "rate"
+SERVICE_SET_FORMAT: Final = "set_format"
 
 SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
 
 GOOGLE_BOOKS_URL: Final = "https://www.googleapis.com/books/v1/volumes"
 OPEN_LIBRARY_SEARCH_URL: Final = "https://openlibrary.org/search.json"
 OPEN_LIBRARY_COVER_URL: Final = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-USER_AGENT: Final = "HomeAssistant-Books/0.3 (+https://www.home-assistant.io)"
+USER_AGENT: Final = "HomeAssistant-Books/0.4 (+https://www.home-assistant.io)"
 
 CONF_GOOGLE_API_KEY: Final = "google_books_api_key"
