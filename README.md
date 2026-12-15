@@ -11,7 +11,7 @@ in Home Assistant gespeichert.
 - **Hörbuch-Dauer:** Bei Hörbüchern wird die Laufzeit bei Audible (deutscher Marktplatz) gesucht und
   eingetragen, oder du gibst sie von Hand ein. Fortschritt und Statistik nutzen die Dauer.
 - **Deutsche Cover:** Für deutsche Ausgaben wird, wenn vorhanden, das Cover der Deutschen
-  Nationalbibliothek genommen. Du kannst in den Details auch einen eigenen Cover-Link eintragen.
+  Nationalbibliothek genommen.
 - **Format pro Buch:** Papierbuch, E-Book oder Hörbuch (bei Hörbüchern zählt der Fortschritt in Minuten).
 - **Lesestatistik** im Panel: Bücher und Seiten pro Monat oder Jahr, Ø Bewertung, Ø Lesedauer,
   Verteilung nach Format und Bewertung, filterbar nach Jahr und Format.

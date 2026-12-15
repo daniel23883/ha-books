@@ -709,13 +709,6 @@ class BooksPanel extends HTMLElement {
             <label>Notizen</label>
             <textarea id="notes" placeholder="Gedanken, Zitate, Empfehlung von …">${esc(book.notes || "")}</textarea>
           </div>
-          <div class="field">
-            <label>Cover-Link <span class="muted">(optional, https://…)</span></label>
-            <div class="row">
-              <input type="text" id="cover-url" placeholder="https://…" value="${esc(book.cover_url || "")}">
-              <button type="button" class="flat" id="cover-clear" ${book.cover_url ? "" : "hidden"}>Entfernen</button>
-            </div>
-          </div>
           <div class="muted" id="dates"></div>
         </div>
       </div>
@@ -782,15 +775,6 @@ class BooksPanel extends HTMLElement {
       }
     });
 
-    // Cover-Link
-    const coverInput = dlg.querySelector("#cover-url");
-    const saveCover = (value) => {
-      const v = value.trim();
-      if (v !== (this._book(id)?.cover_url || "")) this._update(id, { cover_url: v });
-    };
-    coverInput.addEventListener("change", () => saveCover(coverInput.value));
-    dlg.querySelector("#cover-clear").addEventListener("click", () => { coverInput.value = ""; saveCover(""); });
-
     dlg.querySelector("#status").addEventListener("change", (ev) =>
       this._update(id, { status: ev.target.value })
     );
@@ -827,10 +811,6 @@ class BooksPanel extends HTMLElement {
     if (coverImg && coverImg.dataset.url !== (book.cover_url || "")) {
       coverImg.dataset.url = book.cover_url || "";
       coverImg.innerHTML = book.cover_url ? `<img src="${esc(book.cover_url)}" alt="">` : `<div class="ph" style="height:100%">${esc(book.title)}</div>`;
-      const clear = dlg.querySelector("#cover-clear");
-      if (clear) clear.hidden = !book.cover_url;
-      const input = dlg.querySelector("#cover-url");
-      if (input && this.shadowRoot.activeElement !== input) input.value = book.cover_url || "";
     }
     const starsEl = dlg.querySelector("#stars");
     starsEl.innerHTML = [1, 2, 3, 4, 5].map((n) =>
