@@ -65,14 +65,17 @@ const STYLE = `
   }
   * { box-sizing: border-box; }
   .toolbar {
-    display: flex; align-items: center; gap: 8px;
-    height: var(--header-height, 56px); padding: 0 12px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    min-height: var(--header-height, 56px); padding: 4px 12px;
     background: var(--app-header-background-color, var(--primary-color));
     color: var(--app-header-text-color, var(--text-primary-color, #fff));
     position: sticky; top: 0; z-index: 2;
   }
-  .toolbar .title { flex: 1; font-size: 20px; display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+  .toolbar ha-menu-button { flex: none; }
+  .toolbar .title { flex: 1 1 0; font-size: 20px; display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+  .toolbar .title > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .toolbar .ver { font-size: 11px; opacity: .8; }
+  .toolbar #add, .toolbar .seg { flex: none; }
   .toolbar .logo { background: rgba(255,255,255,.92); border-radius: 10px; padding: 3px; flex: none; }
   .toolbar button { color: inherit; }
   main { max-width: 1200px; margin: 0 auto; padding: 16px; }
@@ -178,7 +181,14 @@ const STYLE = `
   .error { color: var(--error-color, #db4437); margin-top: 8px; }
   ha-icon { --mdc-icon-size: 22px; }
   .short { display: none; }
-  @media (max-width: 560px) { .long { display: none; } .short { display: inline; } .toolbar .title { font-size: 18px; } }
+  @media (max-width: 600px) {
+    .long { display: none; } .short { display: inline; }
+    .toolbar .title { font-size: 18px; }
+    /* Handy: erste Zeile Menü, Logo, Titel, „+ Buch“, zweite Zeile der Umschalter über die ganze Breite */
+    .toolbar { padding: 6px 8px; row-gap: 6px; }
+    .toolbar .seg { order: 10; flex: 1 0 100%; }
+    .toolbar .seg button { flex: 1; }
+  }
   .seg { display: flex; border: 1px solid rgba(255,255,255,.6); border-radius: 8px; overflow: hidden; }
   .seg button { background: transparent; color: inherit; border-radius: 0; padding: 6px 12px; }
   .seg button.active { background: rgba(255,255,255,.25); }
