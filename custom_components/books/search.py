@@ -1,4 +1,4 @@
-"""Buchsuche: Google Books und Open Library, deutsche Ausgaben zuerst."""
+"""Buchsuche: Google Books, Open Library und Deutsche Nationalbibliothek, deutsche Ausgaben zuerst."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import logging
 import re
 import unicodedata
 from typing import Any
+from xml.etree import ElementTree as ET
 
 import aiohttp
 
@@ -16,6 +17,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     DNB_COVER_URL,
+    DNB_SRU_URL,
     GOOGLE_BOOKS_URL,
     OPEN_LIBRARY_COVER_URL,
     OPEN_LIBRARY_SEARCH_URL,
@@ -206,6 +208,159 @@ async def _open_library(
     return results
 
 
+_NS = {
+    "srw": "http://www.loc.gov/zing/srw/",
+    "oai": "http://www.openarchives.org/OAI/2.0/oai_dc/",
+    "dc": "http://purl.org/dc/elements/1.1/",
+}
+_ISBN_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
+_DNB_LANGS = {"ger": "de", "eng": "en", "fre": "fr", "spa": "es", "ita": "it"}
+_DNB_ROLES = re.compile(r"\s*\[([^\]]*)\]\s*$")
+
+
+def _isbn10_to_13(isbn: str) -> str | None:
+    core = "978" + isbn[:9]
+    if not core.isdigit():
+        return None
+    total = sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(core))
+    return core + str((10 - total % 10) % 10)
+
+
+def _dnb_isbn(identifiers: list[str]) -> str | None:
+    isbn13, isbn10 = None, None
+    for raw in identifiers:
+        digits = re.sub(r"[^0-9Xx]", "", raw)
+        if len(digits) == 13 and digits.isdigit():
+            isbn13 = isbn13 or digits
+        elif len(digits) == 10:
+            isbn10 = isbn10 or digits
+    return isbn13 or (_isbn10_to_13(isbn10) if isbn10 else None)
+
+
+def _dnb_title(raw: str) -> str:
+    """Titel ohne Verfasserangabe, Reihe und Werbetext."""
+    title = raw.split("|")[0]
+    title = title.split(" / ")[0]
+    if " ; " in title and title.startswith("["):  # "[Reihe] ; Titel"
+        title = title.split(" ; ", 1)[1]
+    title = re.sub(r"\s+", " ", title).strip(" ;:/")
+    main, _, sub = title.partition(" : ")
+    # Kurzer Untertitel bleibt (z. B. "Thriller"), langer fliegt raus.
+    return f"{main} : {sub}" if sub and len(sub) <= 30 else main
+
+
+def _dnb_author(creators: list[str]) -> tuple[str | None, bool]:
+    """Autor und ob er eindeutig als Verfasser ausgewiesen ist."""
+    explicit: list[str] = []
+    plain: list[str] = []
+    for raw in creators:
+        role = _DNB_ROLES.search(raw)
+        name = _DNB_ROLES.sub("", raw).strip()
+        if "," in name:
+            last, _, first = name.partition(",")
+            name = f"{first.strip()} {last.strip()}".strip()
+        if not name or "]" in name or "[" in name:
+            continue
+        if role is None:
+            plain.append(name)
+        elif role.group(1).strip().casefold() in ("verfasser", "autor"):
+            explicit.append(name)
+    names = list(dict.fromkeys(explicit or plain))
+    return (", ".join(names[:2]) or None), bool(explicit)
+
+
+def _parse_dnb(xml_text: str) -> list[BookInfo]:
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as err:
+        raise SearchError(f"DNB: {err}") from err
+    results: list[BookInfo] = []
+    unsure: list[BookInfo] = []
+    for dc in root.iterfind(".//oai:dc", _NS):
+
+        def values(tag: str, dc=dc) -> list[str]:
+            return [(e.text or "").strip() for e in dc.iterfind(f"dc:{tag}", _NS)]
+
+        isbns = [
+            (e.text or "")
+            for e in dc.iterfind("dc:identifier", _NS)
+            if (e.get(_ISBN_TYPE) or "").endswith("ISBN")
+        ]
+        isbn = _dnb_isbn(isbns)
+        titles = values("title")
+        if not titles or not isbn:
+            continue  # ohne ISBN meist Aufsätze, Noten oder Sekundärliteratur
+        title = _dnb_title(titles[0])
+        if not title:
+            continue
+        author, is_author = _dnb_author(values("creator"))
+        creators = " ".join(values("creator")).casefold()
+        # Hörbücher haben Sprecher oder Erzähler: nicht als Papierbuch-Ausgabe nehmen.
+        if any(r in creators for r in ("erzähler]", "sprecher]", "künstler]")):
+            is_author = False
+        lang = (values("language") or [""])[0]
+        results.append(
+            BookInfo(
+                title=title,
+                author=author,
+                pages=None,
+                isbn=isbn,
+                cover_url=None,
+                language=_DNB_LANGS.get(lang, lang or None),
+                year=_year((values("date") or [None])[0]),
+                source="dnb",
+            )
+        )
+        if not is_author:
+            unsure.append(results.pop())
+    # Einträge ohne eindeutigen Verfasser (z. B. Hörbuch-Sprecher) kommen zuletzt.
+    return results + unsure
+
+
+async def _dnb_query(hass: HomeAssistant, cql: str, limit: int) -> list[BookInfo]:
+    session = async_get_clientsession(hass)
+    params = {
+        "version": "1.1",
+        "operation": "searchRetrieve",
+        "query": cql,
+        "recordSchema": "oai_dc",
+        "maximumRecords": str(min(limit, 50)),
+    }
+    try:
+        async with session.get(
+            DNB_SRU_URL, params=params, headers={"User-Agent": USER_AGENT}, timeout=_TIMEOUT
+        ) as resp:
+            resp.raise_for_status()
+            text = await resp.text()
+    except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+        raise SearchError(f"DNB: {err}") from err
+    return _parse_dnb(text)
+
+
+async def _dnb(
+    hass: HomeAssistant, query: str, *, restrict_german: bool, limit: int
+) -> list[BookInfo]:
+    """Deutsche Nationalbibliothek (SRU, ohne Schlüssel): findet auch neue deutsche Titel."""
+    if looks_like_isbn(query):
+        return await _dnb_query(hass, f"isbn={normalize_isbn(query)}", limit)
+    words = [w for w in re.findall(r"[\w']+", query.casefold()) if w]
+    if not words:
+        return []
+    suffix = " and spr=ger" if restrict_german else ""
+    # Alle Wörter im Titel (genau) und alle Wörter irgendwo (Titel + Autor).
+    queries = [
+        " and ".join(f"tit={w}" for w in words) + suffix,
+        " and ".join(f"woe={w}" for w in words) + suffix,
+    ]
+    outcomes = await asyncio.gather(
+        *(_dnb_query(hass, q, limit) for q in queries), return_exceptions=True
+    )
+    batches = [o for o in outcomes if isinstance(o, list)]
+    if not batches:
+        raise SearchError(str(outcomes[0]))
+    return _merge(batches)
+
+
 # --- Zusammenführen und Ranking ---------------------------------------------
 
 
@@ -251,6 +406,13 @@ def _score(info: BookInfo, query: str, language: str) -> float:
         score += 25
     if tokens:
         score += 20 * sum(1 for t in tokens if t in haystack) / len(tokens)
+        # Titel + Autor als Suchanfrage: der Titel steckt ganz in der Anfrage.
+        title_tokens = title.split()
+        extra = [t for t in title_tokens if t not in tokens]
+        if title_tokens and not extra:
+            score += 30
+        # Lange Titel mit vielen fremden Wörtern sind meist Sekundärliteratur.
+        score -= min(len(extra) * 2, 20)
     if info.cover_url:
         score += 5
     if info.pages:
@@ -312,6 +474,7 @@ async def _fetch_all(
             hass, query, restrict_german=restrict_german, api_key=api_key, limit=limit
         ),
         _open_library(hass, query, restrict_german=restrict_german, limit=limit),
+        _dnb(hass, query, restrict_german=restrict_german, limit=limit),
         return_exceptions=True,
     )
     batches = [o for o in outcomes if isinstance(o, list)]

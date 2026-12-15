@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.books.const import GOOGLE_BOOKS_URL, OPEN_LIBRARY_SEARCH_URL
+from custom_components.books.const import DNB_SRU_URL, GOOGLE_BOOKS_URL, OPEN_LIBRARY_SEARCH_URL
 from custom_components.books.search import SearchError, async_search
 
 
@@ -160,3 +160,55 @@ async def test_options_flow_sets_api_key(hass, setup_entry, aioclient_mock):
     await hass.async_block_till_done()
     assert setup_entry.options["google_books_api_key"] == "KEY123"
     assert setup_entry.runtime_data.google_api_key == "KEY123"
+
+
+DNB_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><records>
+<record><recordData><dc xmlns="http://www.openarchives.org/OAI/2.0/oai_dc/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<dc:title>Other Mommy : Thriller | Der perfekte Gruselroman / Josh Malerman</dc:title>
+<dc:creator>Malerman, Josh [Verfasser]</dc:creator>
+<dc:creator>Hofstetter, Urban [Übersetzer]</dc:creator>
+<dc:date>2026</dc:date><dc:language>ger</dc:language>
+<dc:identifier xsi:type="tel:ISBN">3-423-26481-0</dc:identifier>
+</dc></recordData></record>
+<record><recordData><dc xmlns="http://www.openarchives.org/OAI/2.0/oai_dc/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<dc:title>Other Mommy</dc:title>
+<dc:creator>Malerman, Josh [Verfasser]</dc:creator>
+<dc:creator>Saxe, Pia-Rhona [Erzähler]</dc:creator>
+<dc:date>2026</dc:date><dc:language>ger</dc:language>
+<dc:identifier xsi:type="tel:ISBN">978-3-8449-4715-1</dc:identifier>
+</dc></recordData></record>
+<record><recordData><dc xmlns="http://www.openarchives.org/OAI/2.0/oai_dc/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<dc:title>Aufsatz ohne ISBN</dc:title><dc:language>ger</dc:language>
+</dc></recordData></record>
+</records></searchRetrieveResponse>"""
+
+
+async def test_dnb_finds_german_title(hass, aioclient_mock):
+    """„Other Mommy“ kommt nur von der DNB: Autor ohne Übersetzer, ISBN-13, Papierbuch zuerst."""
+    aioclient_mock.get(GOOGLE_BOOKS_URL, json={})
+    aioclient_mock.get(OPEN_LIBRARY_SEARCH_URL, json={"docs": []})
+    aioclient_mock.get(DNB_SRU_URL, text=DNB_XML)
+    aioclient_mock.get("https://portal.dnb.de/opac/mvb/cover", status=404)
+    results = await async_search(hass, "other mommy malerman")
+    assert len(results) == 1  # Hörbuch-Eintrag wird mit dem Buch zusammengeführt
+    book = results[0]
+    assert book.title == "Other Mommy : Thriller"
+    assert book.author == "Josh Malerman"
+    assert book.isbn == "9783423264815"
+    assert book.language == "de" and book.year == 2026
+    sent = [q["query"] for q in queries(aioclient_mock, DNB_SRU_URL)]
+    assert any("tit=other" in q and "spr=ger" in q for q in sent)
+    assert any("woe=malerman" in q for q in sent)
+
+
+async def test_dnb_isbn_query_and_failure_is_tolerated(hass, aioclient_mock):
+    aioclient_mock.get(GOOGLE_BOOKS_URL, json={"items": [gb("Der Hobbit", isbn="9783608960358")]})
+    aioclient_mock.get(OPEN_LIBRARY_SEARCH_URL, json={"docs": []})
+    aioclient_mock.get(DNB_SRU_URL, status=500)
+    results = await async_search(hass, "978-3-608-96035-8")
+    assert [r.title for r in results] == ["Der Hobbit"]
+    assert any(q.get("query") == "isbn=9783608960358" for q in queries(aioclient_mock, DNB_SRU_URL))

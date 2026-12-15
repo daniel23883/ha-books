@@ -2,7 +2,7 @@
 
 **Bücherschaf** verwaltet deine Bücher direkt in Home Assistant: vier Leselisten, Lesefortschritt,
 Bewertungen und eine kleine Lesestatistik. Autor, Seitenzahl und Cover kommen
-automatisch von [Google Books](https://books.google.com) und [Open Library](https://openlibrary.org), deutsche Ausgaben zuerst. Alle Daten bleiben lokal
+automatisch von [Google Books](https://books.google.com), [Open Library](https://openlibrary.org) und der [Deutschen Nationalbibliothek](https://www.dnb.de), deutsche Ausgaben zuerst. Alle Daten bleiben lokal
 in Home Assistant gespeichert.
 
 ## Funktionen
@@ -52,9 +52,11 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   Format des Buchs. Intern bleiben es immer dieselben vier Status, Listen, Sensoren und
   Services ändern sich dadurch nicht.
 - **Buch hinzufügen:** Titel, Autor oder ISBN eintippen, die Suche startet von selbst.
-  Deutsche Ausgaben stehen oben (oder „Alle Sprachen“ wählen). Ein Klick auf einen
-  Treffer fügt das Buch zur gewählten Liste hinzu, das Fenster bleibt für weitere
-  Bücher offen. Bücher, die du schon hast, sind markiert. Ohne Treffer geht es
+  Deutsche Ausgaben stehen oben (oder „Alle Sprachen“ wählen). Ein Klick wählt
+  einen Treffer aus, ein zweiter Klick wählt ihn wieder ab. Liste und Format, die beim
+  Anklicken eingestellt sind, gelten für genau dieses Buch. Die Auswahl bleibt beim
+  Weitersuchen erhalten, erst „N Bücher hinzufügen“ legt alle gewählten Bücher an.
+  Bücher, die du schon hast, sind markiert. Ohne Treffer geht es
   auch nur mit dem Titel.
 - **Statistik:** Oben rechts zwischen „Regal“ und „Statistik“ umschalten. Jahr und Format
   lassen sich filtern. Seiten und Bücher werden nach dem Monat des Abschlusses gezählt,
@@ -154,7 +156,7 @@ automation:
 
 ## Buchsuche
 
-Die Suche fragt Google Books und Open Library gleichzeitig ab, führt gleiche Bücher
+Die Suche fragt Google Books, Open Library und die Deutsche Nationalbibliothek (findet auch neue deutsche Titel) gleichzeitig ab, führt gleiche Bücher
 (auch verschiedene Ausgaben) zu einem Treffer zusammen und sortiert deutsche Ausgaben
 nach vorn. Es ist keine Anmeldung nötig. Falls Google Books die Abfragen einmal
 begrenzt, kannst du unter **Einstellungen → Geräte & Dienste → Bücherschaf → Konfigurieren**
@@ -170,7 +172,7 @@ pytest
 
 ## Datenquellen
 
-Google Books und Open Library (Buchdaten), Deutsche Nationalbibliothek (deutsche Cover),
+Google Books und Open Library (Buchdaten), Deutsche Nationalbibliothek (deutsche Titel und Cover),
 Audible (Hörbuch-Laufzeit). Es werden nur Titel, Autor und ISBN der Bücher abgefragt, die du
 suchst oder hinzufügst. Wenn eine Quelle nicht erreichbar ist, läuft alles mit den
 übrigen weiter.

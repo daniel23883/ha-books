@@ -5,6 +5,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.books.const import (
     AUDIBLE_URL,
+    DNB_SRU_URL,
     DOMAIN,
     GOOGLE_BOOKS_URL,
     OPEN_LIBRARY_SEARCH_URL,
@@ -96,4 +97,5 @@ def mock_sources(aioclient_mock):
     aioclient_mock.get(GOOGLE_BOOKS_URL, json=HOBBIT_GOOGLE)
     aioclient_mock.get(OPEN_LIBRARY_SEARCH_URL, json=HOBBIT_OL)
     aioclient_mock.get(AUDIBLE_URL, json=AUDIBLE_HOBBIT)
+    aioclient_mock.get(DNB_SRU_URL, text="<searchRetrieveResponse xmlns=\"http://www.loc.gov/zing/srw/\"/>")
     return aioclient_mock

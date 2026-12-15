@@ -880,7 +880,7 @@ class BooksPanel extends HTMLElement {
 
   _openAdd() {
     this._lang = this._lang || "de";
-    this._dialog = { type: "add", results: [], seq: 0, added: new Set() };
+    this._dialog = { type: "add", results: [], seq: 0, selected: new Map() };
     const defaultStatus = this._tab;
     const dlg = this._showDialog(`
       <h2>Buch hinzufügen</h2>
@@ -904,7 +904,7 @@ class BooksPanel extends HTMLElement {
         <button type="button" class="chip" data-lang="all">Alle Sprachen</button>
         <span class="spinner" id="spinner" hidden></span>
       </div>
-      <div class="muted" id="hint">Die Suche startet beim Tippen. Ein Klick auf ein Buch fügt es hinzu.</div>
+      <div class="muted" id="hint">Die Suche startet beim Tippen. Ein Klick wählt ein Buch aus, ein zweiter Klick wählt es wieder ab.</div>
       <div class="results" id="results"></div>
       <div class="row dur" id="add-dur" hidden>
         <label class="muted">Dauer</label>
@@ -925,7 +925,8 @@ class BooksPanel extends HTMLElement {
         </div>
         <div class="row">
           <button class="flat" id="manual" title="Legt das Buch nur mit dem eingegebenen Titel an">Nur mit Titel anlegen</button>
-          <button id="done">Fertig</button>
+          <button class="flat" id="done">Schließen</button>
+          <button id="add-sel" disabled>Bücher hinzufügen</button>
         </div>
       </div>
       <div class="ok" id="ok"></div>
@@ -957,25 +958,66 @@ class BooksPanel extends HTMLElement {
       return parts.join(" · ");
     };
 
+    const keyOf = (r) =>
+      r.isbn || normalize(String(r.title).split(/[:–—]| - /)[0]) + "|" +
+      normalize(String(r.author || "").split(",")[0]);
+
+    const durationMinutes = () =>
+      (parseInt(dlg.querySelector("#add-dur-h").value || "0", 10) * 60) +
+      parseInt(dlg.querySelector("#add-dur-m").value || "0", 10);
+
+    const updateAddButton = () => {
+      const n = this._dialog.selected.size;
+      const btn = dlg.querySelector("#add-sel");
+      btn.disabled = n === 0;
+      btn.textContent = n === 0 ? "Bücher hinzufügen" : n === 1 ? "1 Buch hinzufügen" : `${n} Bücher hinzufügen`;
+    };
+
     const renderResults = () => {
       const results = this._dialog.results;
       resultsEl.innerHTML = results.map((r, i) => {
         const have = this._inLibrary(r);
-        const added = this._dialog.added.has(i);
+        const sel = !have && this._dialog.selected.get(keyOf(r));
+        const badge = have ? "✓ In deiner Bibliothek"
+          : sel ? `✓ Ausgewählt<br><span class="muted">${esc(FORMAT_LABEL[sel.format] || sel.format)} · ${esc(statusLabel(sel.status, sel.format))}</span>`
+          : "Auswählen";
         return `
-          <button type="button" class="result" data-i="${i}" ${have || added ? "disabled" : ""}>
+          <button type="button" class="result ${sel ? "selected" : ""}" data-i="${i}" aria-pressed="${sel ? "true" : "false"}" ${have ? "disabled" : ""}>
             ${r.cover_url ? `<img src="${esc(r.cover_url)}" alt="" loading="lazy">` : `<div class="ph">${esc(r.title)}</div>`}
             <div class="info">
               <div class="ttl">${esc(r.title)}</div>
               <div class="sub">${esc(r.author || "Autor unbekannt")}</div>
               <div class="muted">${esc(meta(r))}${r.isbn ? ` · ISBN ${esc(r.isbn)}` : ""}</div>
             </div>
-            <div class="badge ${have || added ? "done" : ""}">${added ? "✓ Hinzugefügt" : have ? "✓ In deiner Bibliothek" : "+ Hinzufügen"}</div>
+            <div class="badge ${have ? "done" : ""}">${badge}</div>
           </button>`;
       }).join("");
       resultsEl.querySelectorAll(".result").forEach((el) =>
-        el.addEventListener("click", () => addResult(+el.dataset.i))
+        el.addEventListener("click", () => toggleResult(+el.dataset.i))
       );
+      updateAddButton();
+    };
+
+    // Ein Klick wählt aus (Liste und Format werden dabei für dieses Buch festgehalten), ein zweiter hebt auf.
+    const toggleResult = (i) => {
+      const r = this._dialog.results[i];
+      if (!r || this._inLibrary(r)) return;
+      const key = keyOf(r);
+      const selected = this._dialog.selected;
+      if (selected.has(key)) {
+        selected.delete(key);
+      } else {
+        const format = dlg.querySelector("#fmt").value;
+        selected.set(key, {
+          result: r,
+          status: dlg.querySelector("#target").value,
+          format,
+          minutes: format === "audiobook" ? durationMinutes() : 0,
+        });
+      }
+      errEl.textContent = "";
+      okEl.textContent = "";
+      renderResults();
     };
 
     const search = async () => {
@@ -984,7 +1026,7 @@ class BooksPanel extends HTMLElement {
       if (q.length < 2) {
         this._dialog.results = [];
         resultsEl.innerHTML = "";
-        hint.textContent = "Die Suche startet beim Tippen. Ein Klick auf ein Buch fügt es hinzu.";
+        hint.textContent = "Die Suche startet beim Tippen. Ein Klick wählt ein Buch aus, ein zweiter Klick wählt es wieder ab.";
         spinner.hidden = true;
         return;
       }
@@ -994,9 +1036,8 @@ class BooksPanel extends HTMLElement {
         const { results } = await this._ws({ type: "books/search", query: q, language: this._lang });
         if (this._dialog?.type !== "add" || seq !== this._dialog.seq) return;
         this._dialog.results = results;
-        this._dialog.added = new Set();
         hint.innerHTML = results.length
-          ? `${results.length} Treffer. Ein Klick fügt das Buch hinzu.`
+          ? `${results.length} Treffer. Ein Klick wählt ein Buch aus, ein zweiter wählt es wieder ab.`
           : `Nichts gefunden. Probiere nur den Titel oder die ISBN${this._lang === "de" ? ', oder <a href="#" id="all-langs">suche in allen Sprachen</a>' : ""}.`;
         dlg.querySelector("#all-langs")?.addEventListener("click", (ev) => {
           ev.preventDefault();
@@ -1041,13 +1082,29 @@ class BooksPanel extends HTMLElement {
       })
     );
 
+    const bookData = (r, format, minutes) => {
+      const data = { title: r.title };
+      for (const key of ["author", "pages", "isbn", "cover_url"]) if (r[key]) data[key] = r[key];
+      if (format === "audiobook") {
+        delete data.pages;
+        if (minutes > 0) data.duration = minutes;
+      }
+      return data;
+    };
+    const addNote = (res, format) => {
+      if (format !== "audiobook") return "";
+      const d = res.book?.duration_minutes;
+      return res.duration_source === "audible" ? ` Dauer ${hm(d)} von Audible übernommen.`
+        : res.duration_source === "manual" ? ` Dauer ${hm(d)}.`
+        : " Keine Dauer gefunden, du kannst sie in den Details eintragen.";
+    };
     const add = async (data, label) => {
       const status = dlg.querySelector("#target").value;
       const format = dlg.querySelector("#fmt").value;
       this._lastFormat = format;
       if (format === "audiobook") {
         delete data.pages;
-        const minutes = (parseInt(dlg.querySelector("#add-dur-h").value || "0", 10) * 60) + parseInt(dlg.querySelector("#add-dur-m").value || "0", 10);
+        const minutes = durationMinutes();
         if (minutes > 0) data.duration = minutes;
       }
       errEl.textContent = "";
@@ -1055,14 +1112,7 @@ class BooksPanel extends HTMLElement {
         const res = await this._ws({ type: "books/add", status, format, ...data });
         this._tab = status;
         this._tabChosen = true;
-        let note = "";
-        if (format === "audiobook") {
-          const d = res.book?.duration_minutes;
-          note = res.duration_source === "audible" ? ` Dauer ${hm(d)} von Audible übernommen.`
-            : res.duration_source === "manual" ? ` Dauer ${hm(d)}.`
-            : " Keine Dauer gefunden, du kannst sie in den Details eintragen.";
-        }
-        okEl.textContent = `„${label}“ wurde zu „${statusLabel(status, format)}“ hinzugefügt.${note}`;
+        okEl.textContent = `„${label}“ wurde zu „${statusLabel(status, format)}“ hinzugefügt.${addNote(res, format)}`;
         this._renderMain();
         return true;
       } catch (err) {
@@ -1070,16 +1120,40 @@ class BooksPanel extends HTMLElement {
         return false;
       }
     };
-    const addResult = async (i) => {
-      const r = this._dialog.results[i];
-      if (!r) return;
-      const data = { title: r.title };
-      for (const key of ["author", "pages", "isbn", "cover_url"]) if (r[key]) data[key] = r[key];
-      if (await add(data, r.title)) {
-        this._dialog.added.add(i);
+    // Erst dieser Knopf fügt alle gewählten Bücher auf einmal hinzu.
+    const addSelected = async () => {
+      const btn = dlg.querySelector("#add-sel");
+      const entries = [...this._dialog.selected.entries()];
+      if (!entries.length) return;
+      btn.disabled = true;
+      errEl.textContent = "";
+      okEl.textContent = "Bücher werden hinzugefügt …";
+      const failed = [];
+      let last = null;
+      for (const [key, sel] of entries) {
+        try {
+          await this._ws({ type: "books/add", status: sel.status, format: sel.format, ...bookData(sel.result, sel.format, sel.minutes) });
+          this._dialog.selected.delete(key);
+          last = sel;
+        } catch (err) {
+          failed.push(`„${sel.result.title}“: ${err.message || err}`);
+        }
+      }
+      if (last) {
+        this._tab = last.status;
+        this._tabChosen = true;
+        this._lastFormat = last.format;
+        this._renderMain();
+      }
+      if (failed.length) {
+        okEl.textContent = "";
+        errEl.textContent = `Nicht hinzugefügt: ${failed.join("; ")}`;
         renderResults();
+      } else {
+        this._closeDialog();
       }
     };
+    dlg.querySelector("#add-sel").addEventListener("click", addSelected);
     dlg.querySelector("#manual").addEventListener("click", async () => {
       const title = query.value.trim();
       if (!title) {

@@ -52,9 +52,10 @@ SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
 
 GOOGLE_BOOKS_URL: Final = "https://www.googleapis.com/books/v1/volumes"
 AUDIBLE_URL: Final = "https://api.audible.de/1.0/catalog/products"
+DNB_SRU_URL: Final = "https://services.dnb.de/sru/dnb"
 DNB_COVER_URL: Final = "https://portal.dnb.de/opac/mvb/cover?isbn={isbn}"
 OPEN_LIBRARY_SEARCH_URL: Final = "https://openlibrary.org/search.json"
 OPEN_LIBRARY_COVER_URL: Final = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-USER_AGENT: Final = "HomeAssistant-Books/0.7 (+https://www.home-assistant.io)"
+USER_AGENT: Final = "HomeAssistant-Books/0.8 (+https://www.home-assistant.io)"
 
 CONF_GOOGLE_API_KEY: Final = "google_books_api_key"
