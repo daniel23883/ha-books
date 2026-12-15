@@ -204,6 +204,13 @@ const STYLE = `
   }
   .spinner[hidden] { display: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .scan { margin-top: 12px; padding: 12px; border-radius: 8px; border: 1px solid var(--divider-color); }
+  .scan[hidden] { display: none; }
+  .scanbox { position: relative; }
+  .scanbox video { width: 100%; max-height: 38vh; background: #000; border-radius: 8px; display: block; object-fit: cover; }
+  .scanbox video[hidden] { display: none; }
+  .scanbox video:not([hidden])::after { content: ""; }
+  .scan .muted { margin-top: 8px; }
   .results { max-height: 46vh; overflow-y: auto; }
   .result:disabled { opacity: .6; cursor: default; }
   .badge { font-size: 12px; color: var(--primary-color); white-space: nowrap; flex: none; }
@@ -411,6 +418,8 @@ class BooksPanel extends HTMLElement {
   }
 
   _closeDialog() {
+    this._stopScan?.();
+    this._stopScan = null;
     this._dialog = null;
     this.shadowRoot.getElementById("dialog").innerHTML = "";
   }
@@ -730,6 +739,18 @@ class BooksPanel extends HTMLElement {
       <h2>Buch hinzufügen</h2>
       <div class="row">
         <input type="search" id="query" placeholder="Titel, Autor oder ISBN" autocomplete="off" autofocus>
+        <button type="button" class="flat" id="scan-btn" title="ISBN-Strichcode scannen">
+          <ha-icon icon="mdi:barcode-scan"></ha-icon> Scannen
+        </button>
+      </div>
+      <div class="scan" id="scan" hidden>
+        <div class="scanbox"><video id="scan-video" playsinline muted></video></div>
+        <div class="muted" id="scan-msg"></div>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="flat" id="scan-photo">Foto aufnehmen</button>
+          <button type="button" class="flat" id="scan-stop">Abbrechen</button>
+        </div>
+        <input type="file" accept="image/*" capture="environment" id="scan-file" hidden>
       </div>
       <div class="chips" id="chips">
         <button type="button" class="chip" data-lang="de">Deutsch bevorzugen</button>
@@ -898,6 +919,82 @@ class BooksPanel extends HTMLElement {
       if (await add({ title }, title)) query.select();
     });
     dlg.querySelector("#done").addEventListener("click", () => this._closeDialog());
+
+    // --- Barcode-Scan ---
+    const scanEl = dlg.querySelector("#scan");
+    const scanMsg = dlg.querySelector("#scan-msg");
+    const fileInput = dlg.querySelector("#scan-file");
+    const stopScan = () => {
+      this._scan?.stop?.();
+      this._scan = null;
+      scanEl.hidden = true;
+    };
+    this._stopScan = stopScan;
+    const found = (isbn) => {
+      stopScan();
+      query.value = isbn;
+      okEl.textContent = `ISBN ${isbn} erkannt.`;
+      this._lang = "all";
+      markChips();
+      clearTimeout(timer);
+      search();
+    };
+    const loadScanner = () => {
+      if (!this._scannerModule) {
+        const base = new URL(import.meta.url);
+        this._scannerModule = import(new URL("scanner.js" + base.search, base).href);
+      }
+      return this._scannerModule;
+    };
+    const photoHint = "Mach ein scharfes Foto vom Strichcode (der Code sollte gut sichtbar und beleuchtet sein).";
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = "";
+      if (!file) return;
+      scanMsg.textContent = "Foto wird ausgewertet …";
+      try {
+        const scanner = await loadScanner();
+        const isbn = await scanner.decodeFile(file);
+        if (isbn) found(isbn);
+        else scanMsg.textContent = "Kein ISBN-Strichcode erkannt. Geh näher ran, achte auf Licht ohne Spiegelung, oder tippe die ISBN ein.";
+      } catch (err) {
+        scanMsg.textContent = `Auswertung fehlgeschlagen: ${err.message || err}`;
+      }
+    });
+    dlg.querySelector("#scan-photo").addEventListener("click", () => fileInput.click());
+    dlg.querySelector("#scan-stop").addEventListener("click", stopScan);
+    dlg.querySelector("#scan-btn").addEventListener("click", async () => {
+      errEl.textContent = "";
+      okEl.textContent = "";
+      if (this._scan) return;
+      let scanner;
+      try {
+        scanner = await loadScanner();
+      } catch (err) {
+        errEl.textContent = "Der Scanner konnte nicht geladen werden.";
+        return;
+      }
+      scanEl.hidden = false;
+      const video = dlg.querySelector("#scan-video");
+      if (!scanner.liveScanAvailable()) {
+        video.hidden = true;
+        scanMsg.textContent = "Die Live-Kamera braucht eine sichere Verbindung (HTTPS). " + photoHint;
+        fileInput.click();
+        return;
+      }
+      video.hidden = false;
+      scanMsg.textContent = "Halte den ISBN-Strichcode (Rückseite des Buchs) ruhig vor die Kamera.";
+      this._scan = { stop() {} };
+      try {
+        this._scan = await scanner.startLive(video, found, () => {});
+      } catch (err) {
+        this._scan = null;
+        video.hidden = true;
+        scanMsg.textContent = err?.name === "NotAllowedError"
+          ? "Der Kamerazugriff wurde nicht erlaubt. Erlaube ihn in den Einstellungen von Browser oder App, oder nutze „Foto aufnehmen“."
+          : `Keine Kamera verfügbar. ${photoHint}`;
+      }
+    });
   }
 }
 

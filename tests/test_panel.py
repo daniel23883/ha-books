@@ -27,6 +27,10 @@ async def test_panel_registered(hass, setup_entry, hass_client):
     assert resp.status == 200
     assert "customElements.define(\"books-panel\"" in await resp.text()
 
+    for name in ("scanner.js", "zxing.min.js"):
+        resp = await client.get(f"/books_static/{name}")
+        assert resp.status == 200, name
+
     assert await hass.config_entries.async_unload(setup_entry.entry_id)
     assert "books" not in hass.data[frontend.DATA_PANELS]
 

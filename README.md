@@ -7,6 +7,7 @@ in Home Assistant gespeichert.
 
 ## Funktionen
 
+- **Barcode-Scan:** ISBN-Strichcode mit der Kamera lesen (live oder per Foto).
 - **Format pro Buch:** Papierbuch, E-Book oder Hörbuch (bei Hörbüchern zählt der Fortschritt in Minuten).
 - **Lesestatistik** im Panel: Bücher und Seiten pro Monat oder Jahr, Ø Bewertung, Ø Lesedauer,
   Verteilung nach Format und Bewertung, filterbar nach Jahr und Format.
@@ -50,6 +51,12 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücher**:
 - **Statistik:** Oben rechts zwischen „Regal“ und „Statistik“ umschalten. Jahr und Format
   lassen sich filtern. Seiten und Bücher werden nach dem Monat des Abschlusses gezählt,
   Hörbücher zählen nicht bei den Seiten, sondern als Hörzeit.
+- **Scannen:** Im Fenster „Buch hinzufügen“ auf „Scannen“ tippen und den Strichcode auf der
+  Buchrückseite vor die Kamera halten. Die Live-Kamera braucht eine **HTTPS-Verbindung** zu
+  Home Assistant (z. B. Home Assistant Cloud oder eigene Domain). Ohne HTTPS öffnet „Scannen“
+  stattdessen die Kamera-App, und das Foto vom Strichcode wird ausgewertet. Alles läuft im
+  Browser, es werden keine Bilder hochgeladen. Wird der Code nicht erkannt, kannst du die ISBN
+  einfach eintippen.
 - **Ein Klick auf ein Buch** öffnet die Details: Liste und Format wechseln, Seite per Schieberegler,
   1 bis 5 Sterne, Notizen, Löschen.
 
@@ -150,4 +157,5 @@ pytest
 
 ## Lizenz
 
-MIT
+MIT. Der Barcode-Leser `zxing.min.js` ist [@zxing/library](https://github.com/zxing-js/library)
+(MIT-Lizenz) in unveränderter Form.
