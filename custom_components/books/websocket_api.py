@@ -113,8 +113,8 @@ async def ws_search(
     connection.send_result(msg["id"], {"results": [asdict(r) for r in results]})
 
 
-_COVER = vol.Any(None, vol.All(str, vol.Match(r"^https://[^\s]+$"), vol.Length(max=2000)))
-_COVER_OR_EMPTY = vol.Any("", vol.All(str, vol.Match(r"^https://[^\s]+$"), vol.Length(max=2000)))
+_COVER = vol.Any(None, vol.All(str, vol.Match(r"^(https://|/api/books_cover/)[^\s]+$"), vol.Length(max=2000)))
+_COVER_OR_EMPTY = vol.Any("", vol.All(str, vol.Match(r"^(https://|/api/books_cover/)[^\s]+$"), vol.Length(max=2000)))
 
 
 @websocket_api.websocket_command(

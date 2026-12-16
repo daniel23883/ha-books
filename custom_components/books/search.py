@@ -23,6 +23,7 @@ from .const import (
     OPEN_LIBRARY_SEARCH_URL,
     USER_AGENT,
 )
+from .covers import async_get_cover, local_url
 from .library import looks_like_isbn, normalize_isbn
 
 _LOGGER = logging.getLogger(__name__)
@@ -430,21 +431,16 @@ _COVER_CHECKS = 8
 
 
 async def _dnb_cover(hass: HomeAssistant, isbn: str) -> str | None:
-    """Cover der deutschen Ausgabe, falls die DNB eines hat."""
+    """Cover der deutschen Ausgabe: das Backend holt es und liefert es selbst aus."""
     if isbn in _COVER_CACHE:
         return _COVER_CACHE[isbn]
-    url = DNB_COVER_URL.format(isbn=isbn)
-    session = async_get_clientsession(hass)
     try:
-        async with session.get(
-            url, headers={"User-Agent": USER_AGENT}, timeout=_COVER_TIMEOUT
-        ) as resp:
-            found = resp.status == 200 and resp.content_type.startswith("image/")
-    except (aiohttp.ClientError, asyncio.TimeoutError):
-        return None  # nicht merken, beim nächsten Mal erneut versuchen
+        cover = await async_get_cover(hass, isbn)
+    except Exception:  # noqa: BLE001
+        return None
     if len(_COVER_CACHE) > 2000:
         _COVER_CACHE.clear()
-    _COVER_CACHE[isbn] = url if found else None
+    _COVER_CACHE[isbn] = local_url(isbn) if cover else None
     return _COVER_CACHE[isbn]
 
 
@@ -459,6 +455,56 @@ async def _german_covers(hass: HomeAssistant, results: list[BookInfo]) -> None:
     for info, cover in zip(targets, covers):
         if isinstance(cover, str):
             info.cover_url = cover
+
+
+# --- Seitenzahl nachtragen ----------------------------------------------------
+
+
+async def async_find_pages(
+    hass: HomeAssistant,
+    isbn: str | None,
+    title: str,
+    author: str | None,
+    api_key: str | None = None,
+) -> int | None:
+    """Seitenzahl aus anderen Quellen: erst über die ISBN, dann über Titel und Autor."""
+    attempts: list[tuple[str, Any]] = []
+    if isbn:
+        attempts.append(("isbn", isbn))
+    attempts.append(("title", (title, author)))
+    for kind, value in attempts:
+        try:
+            if kind == "isbn":
+                found = await asyncio.gather(
+                    _google_books(hass, value, restrict_german=False, api_key=api_key, limit=3),
+                    _open_library(hass, value, restrict_german=False, limit=3),
+                    return_exceptions=True,
+                )
+                candidates = [i for batch in found if isinstance(batch, list) for i in batch]
+            else:
+                name, writer = value
+                query = f"{name} {writer or ''}".strip()
+                found = await asyncio.gather(
+                    _google_books(hass, query, restrict_german=True, api_key=api_key, limit=5),
+                    _open_library(hass, query, restrict_german=True, limit=5),
+                    return_exceptions=True,
+                )
+                wanted = normalize_text(re.split(r"[:–—]| - ", name)[0])
+                candidates = [
+                    i
+                    for batch in found
+                    if isinstance(batch, list)
+                    for i in batch
+                    if normalize_text(re.split(r"[:–—]| - ", i.title)[0]) == wanted
+                ]
+        except Exception:  # noqa: BLE001
+            continue
+        candidates = [i for i in candidates if i.pages and 20 <= i.pages <= 5000]
+        # Deutsche Ausgabe zuerst, sonst die erste mit Seitenzahl.
+        candidates.sort(key=lambda i: i.language != "de")
+        if candidates:
+            return candidates[0].pages
+    return None
 
 
 async def _fetch_all(

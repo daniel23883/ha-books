@@ -113,6 +113,7 @@ const STYLE = `
   .sub { color: var(--secondary-text-color); font-size: 14px; }
   .bar { height: 8px; border-radius: 4px; background: var(--divider-color, #ddd); overflow: hidden; margin: 8px 0 4px; }
   .bar > div { height: 100%; background: var(--primary-color); }
+  .nototal a { color: var(--primary-color); }
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--divider-color); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab {
@@ -428,8 +429,9 @@ class BooksPanel extends HTMLElement {
             <div class="label">${isAudio(current) ? "Aktuelles Hörbuch" : "Aktuelles Buch"}</div>
             <div class="ttl">${esc(current.title)}</div>
             <div class="sub">${esc(current.author || "")}${current.format !== "paper" ? ` · ${FORMAT_LABEL[current.format]}` : ""}</div>
-            ${totalOf(current) ? `<div class="bar"><div style="width:${current.progress || 0}%"></div></div>` : ""}
+            ${totalOf(current) ? `<div class="bar"><div style="width:${Math.min(100, Math.max(0, current.progress || 0))}%"></div></div>` : ""}
             <div class="sub">${esc(progressText(current))}</div>
+            ${totalOf(current) ? "" : `<div class="muted nototal">${isAudio(current) ? "Dauer" : "Seitenzahl"} unbekannt, der Fortschritt lässt sich nicht berechnen. <a href="#" class="set-total" data-id="${esc(current.id)}">${isAudio(current) ? "Dauer" : "Seitenzahl"} eintragen</a></div>`}
           </div>
         </div>`
       : `
@@ -466,7 +468,7 @@ class BooksPanel extends HTMLElement {
               <div class="ttl">${esc(b.title)}</div>
               <div class="sub">${esc(b.author || "")}</div>
               ${isAudio(b) && shelfFmt === "all" ? `<div class="sub">${esc(statusLabel(b.status, "audiobook"))}</div>` : ""}
-              ${b.status === "reading" && b.pages ? `<div class="bar"><div style="width:${b.progress || 0}%"></div></div>` : ""}
+              ${b.status === "reading" && b.pages ? `<div class="bar"><div style="width:${Math.min(100, Math.max(0, b.progress || 0))}%"></div></div>` : ""}
               ${b.rating ? `<div class="stars">${stars(b.rating)}</div>` : ""}
             </div>`).join("")}
         </div>`
@@ -489,6 +491,9 @@ class BooksPanel extends HTMLElement {
     );
     main.querySelectorAll("[data-id]").forEach((el) =>
       el.addEventListener("click", () => this._openDetail(el.dataset.id))
+    );
+    main.querySelectorAll(".set-total").forEach((a) =>
+      a.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); this._openDetail(a.dataset.id); })
     );
     main.querySelector("#add-empty")?.addEventListener("click", () => this._openAdd());
   }
@@ -682,15 +687,15 @@ class BooksPanel extends HTMLElement {
           </div>
           <div class="row two">
             <div class="field">
-              <label>Liste</label>
-              <select id="status">
-                ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === book.status ? "selected" : ""}>${statusLabel(s.key, book.format)}</option>`).join("")}
-              </select>
-            </div>
-            <div class="field">
               <label>Format</label>
               <select id="format">
                 ${FORMATS.map((f) => `<option value="${f.key}" ${f.key === book.format ? "selected" : ""}>${f.label}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label>Liste</label>
+              <select id="status">
+                ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === book.status ? "selected" : ""}>${statusLabel(s.key, book.format)}</option>`).join("")}
               </select>
             </div>
           </div>
@@ -914,13 +919,13 @@ class BooksPanel extends HTMLElement {
       </div>
       <div class="actions">
         <div class="row" style="flex:1; min-width:200px">
-          <label class="muted" for="target" style="white-space:nowrap">Liste</label>
-          <select id="target">
-            ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === defaultStatus ? "selected" : ""}>${statusLabel(s.key, this._lastFormat || "paper")}</option>`).join("")}
-          </select>
           <label class="muted" for="fmt" style="white-space:nowrap">Format</label>
           <select id="fmt">
             ${FORMATS.map((f) => `<option value="${f.key}" ${f.key === (this._lastFormat || "paper") ? "selected" : ""}>${f.label}</option>`).join("")}
+          </select>
+          <label class="muted" for="target" style="white-space:nowrap">Liste</label>
+          <select id="target">
+            ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === defaultStatus ? "selected" : ""}>${statusLabel(s.key, this._lastFormat || "paper")}</option>`).join("")}
           </select>
         </div>
         <div class="row">

@@ -45,7 +45,7 @@ def _book_attrs(book) -> dict[str, Any]:
         "format": book.format,
         "progress": book.progress,
         "rating": book.rating,
-        "cover_url": book.cover_url,
+        "cover_url": book.cover_display,
         "started": book.started,
     }
 
@@ -91,7 +91,7 @@ class CurrentBookSensor(BooksEntity, SensorEntity):
             self._attr_extra_state_attributes = {}
             return
         self._attr_native_value = book.title[:255]
-        self._attr_entity_picture = book.cover_url
+        self._attr_entity_picture = book.cover_display
         self._attr_extra_state_attributes = _book_attrs(book)
 
 

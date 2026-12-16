@@ -88,9 +88,17 @@ class Book:
         """Für Service-Antworten und Speicher."""
         return asdict(self)
 
+    @property
+    def cover_display(self) -> str | None:
+        """Cover-Adresse zum Anzeigen: DNB-Cover laufen über das Backend."""
+        match = _DNB_COVER.match(self.cover_url or "")
+        return f"/api/books_cover/{match.group(1)}" if match else self.cover_url
+
     def as_json(self) -> dict[str, Any]:
         """Für das Panel, mit berechnetem Fortschritt."""
-        return {**asdict(self), "progress": self.progress}
+        return {**asdict(self), "progress": self.progress, "cover_url": self.cover_display}
+
+_DNB_COVER = re.compile(r"^https://portal\.dnb\.de/opac/mvb/cover\?isbn=(\d{13}|\d{9}[\dXx])$")
 
 
 def normalize_isbn(value: str) -> str:

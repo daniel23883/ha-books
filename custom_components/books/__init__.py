@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
+from .covers import CoverView
 from .const import (
     ATTR_AUTHOR,
     ATTR_BOOK,
@@ -49,7 +51,7 @@ from .const import (
 )
 from .library import Book, BookLibrary, get_library
 from .audible import async_best_runtime
-from .search import SearchError, async_lookup
+from .search import SearchError, async_find_pages, async_lookup
 from .websocket_api import async_setup as async_setup_websocket
 
 _LOGGER = logging.getLogger(__name__)
@@ -105,6 +107,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Services, WebSocket-Befehle und Panel-Dateien registrieren."""
     async_setup_websocket(hass)
     if hass.http is not None:
+        hass.http.register_view(CoverView())
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
         )
@@ -173,6 +176,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> boo
     if entry.title == LEGACY_TITLE:
         hass.config_entries.async_update_entry(entry, title=APP_NAME)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_create_background_task(
+        hass, _async_backfill_pages(hass, library), f"{DOMAIN}_backfill_pages"
+    )
     if hass.http is not None and PANEL_URL_PATH not in hass.data.get(
         frontend.DATA_PANELS, {}
     ):
@@ -189,6 +195,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> boo
             require_admin=False,
         )
     return True
+
+
+async def _async_backfill_pages(hass: HomeAssistant, library: BookLibrary) -> None:
+    """Seitenzahl bei vorhandenen Büchern nachtragen, damit der Fortschrittsbalken geht."""
+    for book in list(library.books):
+        if book.pages or book.format == FORMAT_AUDIOBOOK:
+            continue
+        pages = await async_find_pages(
+            hass, book.isbn, book.title, book.author, library.google_api_key
+        )
+        if pages and not book.pages:
+            library.update(book, pages=pages)
+        await asyncio.sleep(1)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> bool:
@@ -242,14 +261,21 @@ async def async_add_book(
         if audio:
             duration_minutes = audio.minutes
 
+    final_isbn = isbn or (info.isbn if info else None)
+    final_pages = pages or (info.pages if info and format != FORMAT_AUDIOBOOK else None)
+    if not final_pages and format != FORMAT_AUDIOBOOK and lookup:
+        # Seitenzahl fehlt (z. B. DNB-Treffer): aus anderen Quellen ergänzen.
+        final_pages = await async_find_pages(
+            hass, final_isbn, final_title, final_author, library.google_api_key
+        )
+
     return library.add(
         title=final_title,
         status=status,
         author=final_author,
-        isbn=isbn or (info.isbn if info else None),
+        isbn=final_isbn,
         # Bei Hörbüchern sind Seitenzahlen aus der Suche bedeutungslos.
-        pages=pages
-        or (info.pages if info and format != FORMAT_AUDIOBOOK else None),
+        pages=final_pages,
         cover_url=info.cover_url if info else None,
         format=format,
         duration_minutes=duration_minutes,

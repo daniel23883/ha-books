@@ -11,11 +11,13 @@ from custom_components.books.audible import async_search_audiobooks
 from custom_components.books.const import (
     AUDIBLE_URL,
     DNB_COVER_URL,
+    OPEN_LIBRARY_ISBN_COVER_URL,
     DOMAIN,
     GOOGLE_BOOKS_URL,
     OPEN_LIBRARY_SEARCH_URL,
 )
 from custom_components.books.search import async_search
+from custom_components.books import covers
 from custom_components.books.search import _COVER_CACHE
 
 
@@ -127,6 +129,7 @@ async def test_custom_cover_link(hass, setup_entry, hass_ws_client):
 
 async def test_german_cover_from_dnb_is_preferred(hass, aioclient_mock):
     _COVER_CACHE.clear()
+    covers._CACHE.clear()
     aioclient_mock.get(
         GOOGLE_BOOKS_URL,
         json={"items": [{"volumeInfo": {
@@ -141,18 +144,20 @@ async def test_german_cover_from_dnb_is_preferred(hass, aioclient_mock):
     aioclient_mock.get(OPEN_LIBRARY_SEARCH_URL, json={"docs": []})
     aioclient_mock.get(
         DNB_COVER_URL.format(isbn="9783522202602"),
-        headers={"Content-Type": "image/jpeg"}, content=b"jpg",
+        headers={"Content-Type": "image/jpeg"}, content=b"j" * 1000,
     )
     aioclient_mock.get(DNB_COVER_URL.format(isbn="9780000000002"), status=404)
+    aioclient_mock.get(OPEN_LIBRARY_ISBN_COVER_URL.format(isbn="9780000000002"), status=404)
 
     results = await async_search(hass, "momo")
     by_isbn = {r.isbn: r for r in results}
-    assert by_isbn["9783522202602"].cover_url == DNB_COVER_URL.format(isbn="9783522202602")
+    assert by_isbn["9783522202602"].cover_url == "/api/books_cover/9783522202602"
     assert by_isbn["9780000000002"].cover_url is None  # kein Cover bei der DNB
 
 
 async def test_foreign_cover_not_used_for_german_edition(hass, aioclient_mock):
     _COVER_CACHE.clear()
+    covers._CACHE.clear()
     aioclient_mock.get(
         GOOGLE_BOOKS_URL,
         json={"items": [
