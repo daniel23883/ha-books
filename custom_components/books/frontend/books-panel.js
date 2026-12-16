@@ -311,6 +311,7 @@ const STYLE = `
   @keyframes spin { to { transform: rotate(360deg); } }
   .dur { gap: 6px; flex-wrap: wrap; margin: 8px 0; }
   .dur input[type=number] { width: 72px; flex: none; }
+  .dur[hidden] { display: none; }
   .candidates { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
   .candidate {
     display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left;
@@ -1151,19 +1152,8 @@ class BooksPanel extends HTMLElement {
         <label class="muted">Dauer</label>
         <input type="number" id="add-dur-h" min="0" max="999" placeholder="0"> <span>Std.</span>
         <input type="number" id="add-dur-m" min="0" max="59" placeholder="0"> <span>Min.</span>
-        <span class="muted">leer = bei Audible suchen</span>
       </div>
       <div class="actions">
-        <div class="row" style="flex:1; min-width:200px">
-          <label class="muted" for="fmt" style="white-space:nowrap">Format</label>
-          <select id="fmt">
-            ${FORMATS.map((f) => `<option value="${f.key}" ${f.key === (this._lastFormat || "paper") ? "selected" : ""}>${f.label}</option>`).join("")}
-          </select>
-          <label class="muted" for="target" style="white-space:nowrap">Liste</label>
-          <select id="target">
-            ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === defaultStatus ? "selected" : ""}>${statusLabel(s.key, this._lastFormat || "paper")}</option>`).join("")}
-          </select>
-        </div>
         <div class="row">
           <button class="flat" id="manual" title="Legt das Buch nur mit dem eingegebenen Titel an">Nur mit Titel anlegen</button>
           <button class="flat" id="done">Schließen</button>
@@ -1193,7 +1183,7 @@ class BooksPanel extends HTMLElement {
     const meta = (r) => {
       const parts = [];
       if (r.year) parts.push(r.year);
-      if (r.pages && dlg.querySelector("#fmt")?.value !== "audiobook") parts.push(`${r.pages} Seiten`);
+      if (r.pages) parts.push(`${r.pages} Seiten`);
       if (r.language === "de") parts.push("Deutsch");
       else if (r.language) parts.push(r.language.toUpperCase());
       return parts.join(" · ");
@@ -1212,6 +1202,9 @@ class BooksPanel extends HTMLElement {
       const btn = dlg.querySelector("#add-sel");
       btn.disabled = n === 0;
       btn.textContent = n === 0 ? "Bücher hinzufügen" : n === 1 ? "1 Buch hinzufügen" : `${n} Bücher hinzufügen`;
+      // „Dauer“ gibt es nur, wenn genau ein Hörbuch gewählt ist (mehrere: Laufzeit kommt automatisch).
+      const audios = [...this._dialog.selected.values()].filter((e) => e.format === "audiobook").length;
+      dlg.querySelector("#add-dur").hidden = audios !== 1;
     };
 
     const renderResults = () => {
@@ -1249,7 +1242,6 @@ class BooksPanel extends HTMLElement {
         if (!entry) return;
         box.querySelector(".sel-fmt").addEventListener("change", (ev) => {
           entry.format = ev.target.value;
-          entry.minutes = entry.format === "audiobook" ? durationMinutes() : 0;
           this._lastFormat = entry.format;
           renderResults();
         });
@@ -1273,13 +1265,8 @@ class BooksPanel extends HTMLElement {
       if (selected.has(key)) {
         selected.delete(key);
       } else {
-        const format = dlg.querySelector("#fmt").value;
-        selected.set(key, {
-          result: r,
-          status: dlg.querySelector("#target").value,
-          format,
-          minutes: format === "audiobook" ? durationMinutes() : 0,
-        });
+        // Startwerte: zuletzt benutztes Format, Liste des aktuellen Reiters. Danach unter dem Buch änderbar.
+        selected.set(key, { result: r, status: defaultStatus, format: this._lastFormat || "paper", minutes: 0 });
       }
       errEl.textContent = "";
       okEl.textContent = "";
@@ -1333,13 +1320,6 @@ class BooksPanel extends HTMLElement {
         search();
       }
     });
-    const relabel = () => {
-      const fmtNow = dlg.querySelector("#fmt").value;
-      dlg.querySelectorAll("#target option").forEach((o) => { o.textContent = statusLabel(o.value, fmtNow); });
-    };
-    const showDur = () => { dlg.querySelector("#add-dur").hidden = dlg.querySelector("#fmt").value !== "audiobook"; };
-    showDur();
-    dlg.querySelector("#fmt").addEventListener("change", () => { relabel(); showDur(); renderResults(); });
     dlg.querySelectorAll(".chip[data-lang]").forEach((chip) =>
       chip.addEventListener("click", () => {
         this._lang = chip.dataset.lang;
@@ -1357,28 +1337,14 @@ class BooksPanel extends HTMLElement {
       }
       return data;
     };
-    const addNote = (res, format) => {
-      if (format !== "audiobook") return "";
-      const d = res.book?.duration_minutes;
-      return res.duration_source === "audible" ? ` Dauer ${hm(d)} von Audible übernommen.`
-        : res.duration_source === "manual" ? ` Dauer ${hm(d)}.`
-        : " Keine Dauer gefunden, du kannst sie in den Details eintragen.";
-    };
+    // „Nur mit Titel anlegen“: Papierbuch in „Ungelesen“, alles Weitere in den Details.
     const add = async (data, label) => {
-      const status = dlg.querySelector("#target").value;
-      const format = dlg.querySelector("#fmt").value;
-      this._lastFormat = format;
-      if (format === "audiobook") {
-        delete data.pages;
-        const minutes = durationMinutes();
-        if (minutes > 0) data.duration = minutes;
-      }
       errEl.textContent = "";
       try {
-        const res = await this._ws({ type: "books/add", status, format, ...data });
-        this._tab = status;
+        await this._ws({ type: "books/add", status: "want_to_read", format: "paper", ...data });
+        this._tab = "want_to_read";
         this._tabChosen = true;
-        okEl.textContent = `„${label}“ wurde zu „${statusLabel(status, format)}“ hinzugefügt.${addNote(res, format)}`;
+        okEl.textContent = `„${label}“ wurde zu „${statusLabel("want_to_read", "paper")}“ hinzugefügt.`;
         this._renderMain();
         return true;
       } catch (err) {
@@ -1396,6 +1362,8 @@ class BooksPanel extends HTMLElement {
       okEl.textContent = "Bücher werden hinzugefügt …";
       const failed = [];
       let last = null;
+      const audioEntries = entries.filter(([, e]) => e.format === "audiobook");
+      if (audioEntries.length === 1) audioEntries[0][1].minutes = durationMinutes();
       for (const [key, sel] of entries) {
         try {
           await this._ws({ type: "books/add", status: sel.status, format: sel.format, ...bookData(sel.result, sel.format, sel.minutes) });

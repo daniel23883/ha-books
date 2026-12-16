@@ -62,8 +62,9 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
 - „Beendet am“ ist optional. Gelesene Bücher ohne Datum zählen in der Statistik unter „Alle Jahre“.
 - **Buch hinzufügen:** Titel, Autor oder ISBN eintippen, die Suche startet von selbst.
   Deutsche Ausgaben stehen oben (oder „Alle Sprachen“ wählen). Ein Klick wählt
-  einen Treffer aus, ein zweiter Klick wählt ihn wieder ab. Liste und Format, die beim
-  Anklicken eingestellt sind, gelten für genau dieses Buch. Die Auswahl bleibt beim
+  einen Treffer aus, ein zweiter Klick wählt ihn wieder ab. Format und Liste stellst du direkt
+  unter dem gewählten Buch ein, sie gelten für genau dieses Buch. „Nur mit Titel anlegen“ legt ein
+  Papierbuch unter „Ungelesen“ an. Die Auswahl bleibt beim
   Weitersuchen erhalten, erst „N Bücher hinzufügen“ legt alle gewählten Bücher an.
   Bücher, die du schon hast, sind markiert. Ohne Treffer geht es
   auch nur mit dem Titel.
@@ -76,8 +77,8 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   stattdessen die Kamera-App, und das Foto vom Strichcode wird ausgewertet. Alles läuft im
   Browser, es werden keine Bilder hochgeladen. Wird der Code nicht erkannt, kannst du die ISBN
   einfach eintippen.
-- **Hörbücher:** Beim Hinzufügen erscheint das Feld „Dauer“. Leer gelassen sucht Bücherschaf die
-  Laufzeit bei Audible. In den Details kannst du die Dauer ändern oder bei Audible zwischen
+- **Hörbücher:** Wählst du genau ein Hörbuch zum Hinzufügen, erscheint das Feld „Dauer“ (optional).
+  Leer oder bei mehreren Hörbüchern sucht Bücherschaf die Laufzeit automatisch bei Audible. In den Details kannst du die Dauer ändern oder bei Audible zwischen
   mehreren Fassungen wählen (zum Beispiel gekürzt oder ungekürzt). Findet sich nichts,
   bleibt das Feld leer und du kannst es von Hand füllen.
 - **Ein Klick auf ein Buch** öffnet die Details: Format und Liste wechseln, „Seiten gesamt“,
