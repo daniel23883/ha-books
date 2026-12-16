@@ -54,7 +54,7 @@ async def test_cover_view_rejects_bad_isbn_and_missing(hass, setup_entry, hass_c
 def test_stored_dnb_cover_is_served_locally():
     book = Book(id="1", title="Momo", status="want_to_read",
                 cover_url="https://portal.dnb.de/opac/mvb/cover?isbn=9783522202602")
-    assert book.as_json()["cover_url"] == "/api/books_cover/9783522202602"
+    assert book.as_json()["cover_url"] == "/api/books_cover/9783522202602?v=2"
     assert book.as_dict()["cover_url"].startswith("https://portal.dnb.de")  # gespeichert bleibt es
 
 
@@ -181,3 +181,81 @@ async def test_ws_update_dates_after_status(hass, setup_entry, hass_ws_client):
     assert res["result"]["book"]["finished"][:7] == "2026-11"  # Datum gewinnt gegen „jetzt“
     await ws.send_json({"id": 2, "type": "books/update", "book_id": book.id, "started": "2999-01-01"})
     assert not (await ws.receive_json())["success"]
+
+
+class _FakeContent:
+    def __init__(self, parts):
+        self._parts = parts
+
+    async def iter_chunked(self, _size):
+        for part in self._parts:
+            yield part
+
+    async def read(self, n=-1):  # wie aiohttp: liefert nur das, was gerade gepuffert ist
+        return self._parts[0][:n]
+
+
+class _FakeResp:
+    def __init__(self, parts, length=None, status=200, ctype="image/jpeg"):
+        self.status = status
+        self.content_type = ctype
+        self.headers = {"Content-Length": str(length)} if length is not None else {}
+        self.content = _FakeContent(parts)
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+
+class _FakeSession:
+    def __init__(self, resp):
+        self._resp = resp
+
+    def get(self, *args, **kwargs):
+        return self._resp
+
+
+async def test_cover_is_read_completely_in_chunks(hass, monkeypatch):
+    """Regression 0.8.1/0.8.2: content.read(n) lieferte nur das erste Stück (Bild abgeschnitten)."""
+    image = bytes(range(256)) * 140  # 35,8 KB
+    parts = [image[i : i + 3693] for i in range(0, len(image), 3693)]
+    assert len(parts) > 5
+    monkeypatch.setattr(covers, "async_get_clientsession", lambda _h: _FakeSession(_FakeResp(parts, len(image))))
+    data, ctype = await covers._download(hass, "https://example.test/c.jpg")
+    assert data == image and ctype == "image/jpeg"
+
+
+async def test_truncated_cover_is_rejected(hass, monkeypatch):
+    image = b"x" * 5000
+    monkeypatch.setattr(covers, "async_get_clientsession", lambda _h: _FakeSession(_FakeResp([image[:1000]], len(image))))
+    assert await covers._download(hass, "https://example.test/c.jpg") is None
+
+
+async def test_oversized_cover_is_rejected(hass, monkeypatch):
+    monkeypatch.setattr(
+        covers, "async_get_clientsession",
+        lambda _h: _FakeSession(_FakeResp([b"x" * 100000] * 30)),  # ohne Content-Length, > 2 MB
+    )
+    assert await covers._download(hass, "https://example.test/c.jpg") is None
+
+
+async def test_cover_view_cache_is_one_week(hass, setup_entry, hass_client_no_auth, aioclient_mock):
+    covers._CACHE.clear()
+    covers._MISSING.clear()
+    aioclient_mock.get(DNB_COVER_URL.format(isbn="9783423450713"),
+                       headers={"Content-Type": "image/jpeg", "Content-Length": str(len(IMG))}, content=IMG)
+    client = await hass_client_no_auth()
+    resp = await client.get("/api/books_cover/9783423450713?v=2")  # Versionsangabe wird ignoriert
+    assert resp.status == 200 and await resp.read() == IMG
+    assert "max-age=604800" in resp.headers["Cache-Control"]
+
+
+def test_stored_backend_cover_gets_version():
+    old = Book(id="1", title="Momo", status="want_to_read", cover_url="/api/books_cover/9783522202602")
+    assert old.as_json()["cover_url"] == "/api/books_cover/9783522202602?v=2"
+    new = Book(id="2", title="Momo", status="want_to_read", cover_url="/api/books_cover/9783522202602?v=2")
+    assert new.as_json()["cover_url"] == "/api/books_cover/9783522202602?v=2"
+    ext = Book(id="3", title="Momo", status="want_to_read", cover_url="https://example.org/a.jpg")
+    assert ext.as_json()["cover_url"] == "https://example.org/a.jpg"

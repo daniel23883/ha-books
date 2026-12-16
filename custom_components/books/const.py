@@ -58,9 +58,10 @@ AUDIBLE_URL: Final = "https://api.audible.de/1.0/catalog/products"
 DNB_SRU_URL: Final = "https://services.dnb.de/sru/dnb"
 DNB_COVER_URL: Final = "https://portal.dnb.de/opac/mvb/cover?isbn={isbn}"
 OPEN_LIBRARY_ISBN_COVER_URL: Final = "https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg?default=false"
-COVER_VIEW_URL: Final = "/api/books_cover/{isbn}"
+# ?v=2: neue Adresse, damit Browser die abgeschnittenen Cover aus 0.8.1/0.8.2 verwerfen
+COVER_VIEW_URL: Final = "/api/books_cover/{isbn}?v=2"
 OPEN_LIBRARY_SEARCH_URL: Final = "https://openlibrary.org/search.json"
 OPEN_LIBRARY_COVER_URL: Final = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-USER_AGENT: Final = "HomeAssistant-Books/0.8.2 (+https://www.home-assistant.io)"
+USER_AGENT: Final = "HomeAssistant-Books/0.8.3 (+https://www.home-assistant.io)"
 
 CONF_GOOGLE_API_KEY: Final = "google_books_api_key"

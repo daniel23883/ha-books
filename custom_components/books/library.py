@@ -16,6 +16,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    COVER_VIEW_URL,
     DOMAIN,
     FORMAT_AUDIOBOOK,
     FORMAT_PAPER,
@@ -90,9 +91,18 @@ class Book:
 
     @property
     def cover_display(self) -> str | None:
-        """Cover-Adresse zum Anzeigen: DNB-Cover laufen über das Backend."""
-        match = _DNB_COVER.match(self.cover_url or "")
-        return f"/api/books_cover/{match.group(1)}" if match else self.cover_url
+        """Cover-Adresse zum Anzeigen: DNB-Cover laufen über das Backend.
+
+        Adressen des Backends bekommen ?v=2, damit Browser die abgeschnittenen Bilder
+        aus 0.8.1/0.8.2 nicht mehr aus ihrem Zwischenspeicher holen.
+        """
+        url = self.cover_url or ""
+        match = _DNB_COVER.match(url)
+        if match:
+            return COVER_VIEW_URL.format(isbn=match.group(1))
+        if url.startswith("/api/books_cover/") and "?" not in url:
+            return f"{url}?v=2"
+        return self.cover_url
 
     def as_json(self) -> dict[str, Any]:
         """Für das Panel, mit berechnetem Fortschritt."""

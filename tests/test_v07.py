@@ -153,7 +153,7 @@ async def test_german_cover_from_dnb_is_preferred(hass, aioclient_mock):
 
     results = await async_search(hass, "momo")
     by_isbn = {r.isbn: r for r in results}
-    assert by_isbn["9783522202602"].cover_url == "/api/books_cover/9783522202602"
+    assert by_isbn["9783522202602"].cover_url == "/api/books_cover/9783522202602?v=2"
     assert by_isbn["9780000000002"].cover_url is None  # kein Cover bei der DNB
 
 

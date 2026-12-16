@@ -61,18 +61,31 @@ def local_url(isbn: str) -> str:
 async def _download(
     hass: HomeAssistant, url: str
 ) -> tuple[bytes, str] | None:
+    """Bild vollständig laden. Unvollständige oder zu große Antworten gelten als „kein Bild“."""
     session = async_get_clientsession(hass)
-    try:
-        async with session.get(url, headers=_HEADERS, timeout=_TIMEOUT) as resp:
-            if resp.status != 200:
+    async with session.get(url, headers=_HEADERS, timeout=_TIMEOUT) as resp:
+        if resp.status != 200:
+            return None
+        ctype = resp.content_type or ""
+        if not ctype.startswith("image/"):
+            return None
+        header = resp.headers.get("Content-Length", "")
+        expected = int(header) if header.isdigit() else None
+        if expected is not None and expected > _MAX_BYTES:
+            return None
+        # Stückweise bis zum Ende lesen: content.read(n) liefert nur den gerade
+        # gepufferten Teil und würde das Bild abschneiden.
+        chunks: list[bytes] = []
+        size = 0
+        async for chunk in resp.content.iter_chunked(65536):
+            size += len(chunk)
+            if size > _MAX_BYTES:
                 return None
-            ctype = resp.content_type or ""
-            if not ctype.startswith("image/"):
-                return None
-            data = await resp.content.read(_MAX_BYTES + 1)
-    except (aiohttp.ClientError, asyncio.TimeoutError):
-        raise
-    if not _MIN_BYTES <= len(data) <= _MAX_BYTES:
+            chunks.append(chunk)
+    data = b"".join(chunks)
+    if expected is not None and len(data) != expected:
+        return None  # abgeschnitten
+    if len(data) < _MIN_BYTES:
         return None
     return data, ctype
 
@@ -128,5 +141,5 @@ class CoverView(HomeAssistantView):
         return web.Response(
             body=data,
             content_type=ctype,
-            headers={"Cache-Control": "public, max-age=2592000"},
+            headers={"Cache-Control": "public, max-age=604800"},
         )

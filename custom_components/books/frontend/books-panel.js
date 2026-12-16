@@ -60,6 +60,13 @@ const isoToDate = (iso) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const todayDate = () => isoToDate(new Date().toISOString());
+// Datumsfeld mit Kalender (ein Tipp irgendwo im Feld öffnet ihn), Symbol und „Heute“-Knopf
+const dateBox = (id, iso) => `
+  <div class="datebox">
+    <input type="date" id="${id}" max="${todayDate()}" value="${isoToDate(iso)}">
+    <button type="button" class="flat icon" data-pick="${id}" title="Kalender öffnen" aria-label="Kalender öffnen"><ha-icon icon="mdi:calendar"></ha-icon></button>
+    <button type="button" class="flat" data-today="${id}" title="Heutiges Datum eintragen">Heute</button>
+  </div>`;
 
 const STYLE = `
   :host {
@@ -239,7 +246,9 @@ const STYLE = `
     animation: spin .8s linear infinite;
   }
   .spinner[hidden], .field[hidden] { display: none; }
-  .field input[type="date"] { width: 100%; box-sizing: border-box; }
+  .datebox { display: flex; align-items: center; gap: 4px; }
+  .datebox input[type="date"] { flex: 1; min-width: 0; box-sizing: border-box; }
+  .datebox button { padding: 6px 8px; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .dur { gap: 6px; flex-wrap: wrap; margin: 8px 0; }
   .dur input[type=number] { width: 72px; flex: none; }
@@ -730,11 +739,11 @@ class BooksPanel extends HTMLElement {
           <div class="row two">
             <div class="field">
               <label>Begonnen am</label>
-              <input type="date" id="d-start" max="${todayDate()}" value="${isoToDate(book.started)}">
+              ${dateBox("d-start", book.started)}
             </div>
             <div class="field" id="d-end-field" ${book.status === "read" ? "" : "hidden"}>
               <label>Beendet am</label>
-              <input type="date" id="d-end" max="${todayDate()}" value="${isoToDate(book.finished)}">
+              ${dateBox("d-end", book.finished)}
             </div>
           </div>
           ${audio ? `
@@ -831,6 +840,17 @@ class BooksPanel extends HTMLElement {
     dlg.querySelector("#pages-total")?.addEventListener("change", (ev) =>
       this._update(id, { pages: Math.max(0, parseInt(ev.target.value || "0", 10)) })
     );
+    // Datumsfelder: Kalender bei Tipp ins Feld, auf das Symbol und „Heute“ setzt das Datum
+    const openPicker = (input) => { try { input.showPicker?.(); } catch (_) { /* nicht erlaubt: das native Feld bleibt bedienbar */ } };
+    dlg.querySelectorAll(".datebox").forEach((box) => {
+      const input = box.querySelector("input");
+      input.addEventListener("click", () => openPicker(input));
+      box.querySelector("[data-pick]").addEventListener("click", () => { input.focus(); openPicker(input); });
+      box.querySelector("[data-today]").addEventListener("click", () => {
+        input.value = todayDate();
+        input.dispatchEvent(new Event("change"));
+      });
+    });
     dlg.querySelector("#d-start").addEventListener("change", (ev) =>
       this._update(id, { started: ev.target.value })
     );
