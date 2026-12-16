@@ -18,7 +18,7 @@ in Home Assistant gespeichert.
 - **Eigener Menüpunkt „Bücherschaf“ in der Seitenleiste** mit Regalansicht, Cover-Kacheln,
   Suche mit Trefferliste und Buchdetails (Status, Seite, Sterne, Notizen).
 - **Einrichtung über die Oberfläche**, ganz ohne YAML.
-- **Vier Listen als To-do-Listen:** „Will lesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“.
+- **Fünf Listen als To-do-Listen:** „Wunschliste“, „Ungelesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“.
 - **Buch per ISBN oder Titel hinzufügen**, einfach in eine Liste tippen oder per Service.
 - **Lesefortschritt:** aktuelle Seite eintragen, der Sensor zeigt die Prozent.
 - **Bewertung** mit 1 bis 5 Sternen.
@@ -45,12 +45,21 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
 
 - **Oben** siehst du das aktuelle Buch mit Fortschrittsbalken, die Bücher und Seiten
   dieses Jahres und alle gelesenen Seiten.
-- **Reiter** für „Will lesen“, „Lese gerade“, „Gelesen“ und „Abgebrochen“ zeigen
-  deine Bücher als Cover-Kacheln. Sobald du Hörbücher hast, heißen sie „Will lesen/hören“,
+- **Reiter** für „Wunschliste“, „Ungelesen“, „Lese gerade“, „Gelesen“ und „Abgebrochen“ zeigen
+  deine Bücher als Cover-Kacheln. Sobald du Hörbücher hast, heißen sie „Ungelesen/Ungehört“,
   „Lese/Höre gerade“ und „Gelesen/Gehört“, und ein Formatfilter darüber passt die Begriffe an
-  („Will hören“, „Höre gerade“, „Gehört“). Im Detailfenster stehen die Begriffe passend zum
-  Format des Buchs. Intern bleiben es immer dieselben vier Status, Listen, Sensoren und
-  Services ändern sich dadurch nicht.
+  („Ungehört“, „Höre gerade“, „Gehört“). Im Detailfenster stehen die Begriffe passend zum
+  Format des Buchs. Intern bleiben es immer dieselben fünf Status (`wishlist`, `want_to_read`,
+  `reading`, `read`, `abandoned`), Services und Sensoren ändern sich dadurch nicht.
+- **Wunschliste** ist für Bücher, die du noch nicht besitzt. Sie hat einen eigenen Reiter, zählt
+  nicht in die Statistik und hat keinen Shop-Link. Per Statuswechsel (zum Beispiel auf
+  „Ungelesen“) kommt ein Buch ins Regal.
+- **Lenny**, das Bücherschaf, freut sich mit einer kleinen Animation und Sprechblase, wenn du ein
+  Buch auf „Gelesen“ oder „Gehört“ setzt. Er verschwindet nach ein paar Sekunden von selbst
+  (oder per Tipp).
+- **Zurück-Taste (Android):** Ist ein Fenster (Hinzufügen, Details) offen, schließt „Zurück“ das
+  Fenster, statt die Seite zu verlassen.
+- „Beendet am“ ist optional. Gelesene Bücher ohne Datum zählen in der Statistik unter „Alle Jahre“.
 - **Buch hinzufügen:** Titel, Autor oder ISBN eintippen, die Suche startet von selbst.
   Deutsche Ausgaben stehen oben (oder „Alle Sprachen“ wählen). Ein Klick wählt
   einen Treffer aus, ein zweiter Klick wählt ihn wieder ab. Liste und Format, die beim
@@ -89,7 +98,8 @@ Automationen, Dashboards und Assist.
 
 | Liste | Abhaken bewirkt |
 | --- | --- |
-| Will lesen | Buch wandert nach „Lese gerade“ |
+| Wunschliste | Buch wandert nach „Ungelesen“ |
+| Ungelesen | Buch wandert nach „Lese gerade“ |
 | Lese gerade | Buch wandert nach „Gelesen“ |
 | Gelesen | Haken entfernen schiebt es zurück nach „Lese gerade“ |
 | Abgebrochen | Buch wandert wieder nach „Lese gerade“ |
@@ -106,7 +116,7 @@ Bücher werden über `book` per Titel (auch Teil des Titels), ISBN oder ID gefun
 action: books.add_book
 data:
   isbn: "978-3-423-71592-8"
-  status: want_to_read   # want_to_read | reading | read | abandoned
+  status: want_to_read   # wishlist | want_to_read | reading | read | abandoned
   format: ebook          # paper | ebook | audiobook (Standard: paper)
   # duration_minutes: 512  # nur Hörbuch, sonst wird bei Audible gesucht
 

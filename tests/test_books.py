@@ -12,7 +12,8 @@ from custom_components.books.const import (
     OPEN_LIBRARY_SEARCH_URL,
 )
 
-WANT = "todo.bucherschaf_will_lesen"
+WISHLIST = "todo.bucherschaf_wunschliste"
+WANT = "todo.bucherschaf_ungelesen"
 READING = "todo.bucherschaf_lese_gerade"
 READ = "todo.bucherschaf_gelesen"
 ABANDONED = "todo.bucherschaf_abgebrochen"
@@ -65,7 +66,7 @@ async def test_full_reading_cycle(hass, setup_entry, mock_sources):
             DOMAIN, "add_book", {"isbn": "9783423715928"}, blocking=True
         )
 
-    # Abhaken in "Will lesen" -> "Lese gerade"
+    # Abhaken in "Ungelesen" -> "Lese gerade"
     await hass.services.async_call(
         TODO_DOMAIN, "update_item", {"item": "Der Hobbit", "status": "completed"},
         target={"entity_id": WANT}, blocking=True,

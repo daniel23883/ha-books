@@ -160,8 +160,9 @@ async def test_dates_set_and_validated(hass, setup_entry):
         lib.set_dates(book, finished="2999-01-01")
     with pytest.raises(ServiceValidationError):  # Quatsch
         lib.set_dates(book, started="gestern")
-    with pytest.raises(ServiceValidationError):  # Ende bei gelesenem Buch nicht löschbar
-        lib.set_dates(book, finished="")
+    lib.set_dates(book, finished="")  # „Beendet am“ darf leer bleiben (seit 0.9.0)
+    assert book.status == "read" and book.finished is None
+    lib.set_dates(book, finished="2026-12-10")
     lib.set_dates(book, started="")  # Beginn darf leer sein
     assert book.started is None
     other = lib.add(title="Neu", status="reading")

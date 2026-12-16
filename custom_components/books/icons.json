@@ -1,6 +1,7 @@
 {
   "entity": {
     "todo": {
+      "wishlist": { "default": "mdi:star-outline" },
       "want_to_read": { "default": "mdi:bookmark-outline" },
       "reading": { "default": "mdi:book-open-page-variant" },
       "read": { "default": "mdi:book-check" },

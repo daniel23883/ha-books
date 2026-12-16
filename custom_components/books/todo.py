@@ -74,7 +74,7 @@ def describe(book: Book) -> str:
 
 
 class BookListEntity(BooksEntity, TodoListEntity):
-    """Eine Leseliste („Will lesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“)."""
+    """Eine Leseliste („Wunschliste“, „Ungelesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“)."""
 
     _attr_supported_features = (
         TodoListEntityFeature.CREATE_TODO_ITEM

@@ -1,7 +1,8 @@
 // Bücher-Panel für Home Assistant. Kein Build-Schritt nötig.
 
 const STATUSES = [
-  { key: "want_to_read", label: "Will lesen", icon: "mdi:bookmark-outline" },
+  { key: "wishlist", label: "Wunschliste", icon: "mdi:star-outline" },
+  { key: "want_to_read", label: "Ungelesen", icon: "mdi:bookmark-outline" },
   { key: "reading", label: "Lese gerade", icon: "mdi:book-open-page-variant" },
   { key: "read", label: "Gelesen", icon: "mdi:book-check" },
   { key: "abandoned", label: "Abgebrochen", icon: "mdi:book-cancel" },
@@ -25,14 +26,72 @@ const progressText = (book) => {
   return total ? `Seite ${book.current_page} von ${total} · ${pct} %` : `Seite ${book.current_page}`;
 };
 const STATUS_WORDS = {
-  text: { want_to_read: "Will lesen", reading: "Lese gerade", read: "Gelesen", abandoned: "Abgebrochen" },
-  audio: { want_to_read: "Will hören", reading: "Höre gerade", read: "Gehört", abandoned: "Abgebrochen" },
-  mixed: { want_to_read: "Will lesen/hören", reading: "Lese/Höre gerade", read: "Gelesen/Gehört", abandoned: "Abgebrochen" },
+  text: { wishlist: "Wunschliste", want_to_read: "Ungelesen", reading: "Lese gerade", read: "Gelesen", abandoned: "Abgebrochen" },
+  audio: { wishlist: "Wunschliste", want_to_read: "Ungehört", reading: "Höre gerade", read: "Gehört", abandoned: "Abgebrochen" },
+  mixed: { wishlist: "Wunschliste", want_to_read: "Ungelesen/Ungehört", reading: "Lese/Höre gerade", read: "Gelesen/Gehört", abandoned: "Abgebrochen" },
 };
 // format: "paper" | "ebook" | "audiobook" | "mixed" (Reiter mit gemischten Formaten)
 const statusLabel = (status, format) =>
   STATUS_WORDS[format === "audiobook" ? "audio" : format === "mixed" ? "mixed" : "text"][status];
 const STATUS_LABEL = STATUS_WORDS.text;
+
+// Lenny, das Bücherschaf, freut sich (gleiche Farben und Form wie das Logo).
+const LENNY_SVG = `
+<svg class="lenny-svg" viewBox="0 0 256 256" aria-hidden="true">
+  <g class="sparks" fill="#F7BE4B">
+    <path class="sp s1" d="M36 60 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4z"/>
+    <path class="sp s2" d="M222 44 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" fill="#1FC2B3"/>
+    <path class="sp s3" d="M214 112 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z"/>
+    <circle class="sp s4" cx="30" cy="126" r="5" fill="#1FC2B3"/>
+  </g>
+  <g class="hop">
+    <!-- erhobene Vorderbeine -->
+    <rect x="66" y="132" width="14" height="30" rx="7" fill="#3B4252" transform="rotate(34 73 150)"/>
+    <rect x="176" y="132" width="14" height="30" rx="7" fill="#3B4252" transform="rotate(-34 183 150)"/>
+    <rect x="98" y="182" width="14" height="30" rx="6" fill="#3B4252"/>
+    <rect x="144" y="182" width="14" height="30" rx="6" fill="#3B4252"/>
+    <g fill="#9AA6B6">
+      <circle cx="78" cy="138" r="33"/><circle cx="178" cy="138" r="33"/>
+      <circle cx="92" cy="104" r="31"/><circle cx="164" cy="104" r="31"/>
+      <circle cx="128" cy="92" r="33"/><circle cx="96" cy="164" r="31"/>
+      <circle cx="160" cy="164" r="31"/><circle cx="128" cy="156" r="38"/>
+    </g>
+    <g fill="#EEF1F5">
+      <circle cx="78" cy="138" r="30"/><circle cx="178" cy="138" r="30"/>
+      <circle cx="92" cy="104" r="28"/><circle cx="164" cy="104" r="28"/>
+      <circle cx="128" cy="92" r="30"/><circle cx="96" cy="164" r="28"/>
+      <circle cx="160" cy="164" r="28"/><circle cx="128" cy="156" r="35"/>
+    </g>
+    <ellipse cx="98" cy="130" rx="17" ry="8" transform="rotate(-24 98 130)" fill="#3B4252"/>
+    <ellipse cx="158" cy="130" rx="17" ry="8" transform="rotate(24 158 130)" fill="#3B4252"/>
+    <path d="M128 98 C103 98 99 124 103 144 C106 162 117 172 128 172 C139 172 150 162 153 144 C157 124 153 98 128 98 Z" fill="#3B4252"/>
+    <!-- glückliche Augen und offener Mund -->
+    <path d="M110 131 Q117 122 124 131 M132 131 Q139 122 146 131" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <circle cx="108" cy="146" r="5" fill="#F28B9B" opacity=".75"/><circle cx="148" cy="146" r="5" fill="#F28B9B" opacity=".75"/>
+    <ellipse cx="128" cy="150" rx="11" ry="8" fill="#566074"/>
+    <path d="M120 152 Q128 164 136 152 Z" fill="#1D2330"/>
+    <path d="M123 160 Q128 165 133 160 Z" fill="#F28B9B"/>
+    <g fill="#9AA6B6"><circle cx="118" cy="98" r="13"/><circle cx="138" cy="98" r="13"/></g>
+    <g fill="#EEF1F5"><circle cx="118" cy="98" r="11"/><circle cx="138" cy="98" r="11"/></g>
+    <!-- Kopfhörer -->
+    <path d="M96 134 C92 78 164 78 160 134" fill="none" stroke="#12877E" stroke-width="12" stroke-linecap="round"/>
+    <path d="M96 134 C92 78 164 78 160 134" fill="none" stroke="#1FC2B3" stroke-width="7" stroke-linecap="round"/>
+    <rect x="84" y="119" width="22" height="40" rx="10" fill="#12877E"/><rect x="86" y="121" width="18" height="36" rx="8" fill="#1FC2B3"/>
+    <rect x="150" y="119" width="22" height="40" rx="10" fill="#12877E"/><rect x="152" y="121" width="18" height="36" rx="8" fill="#1FC2B3"/>
+  </g>
+</svg>`;
+const LENNY_TEXT = [
+  "Geschafft! Wieder ein Buch gelesen.",
+  "Mäh-ravo! Das Buch ist durch.",
+  "Gut gemacht! Auf zum nächsten?",
+  "Fertig gelesen, das feiern wir!",
+];
+const LENNY_AUDIO = [
+  "Geschafft! Schön zugehört.",
+  "Mäh-ravo! Das Hörbuch ist durch.",
+  "Gut gemacht! Was hören wir als Nächstes?",
+  "Fertig gehört, das feiern wir!",
+];
 
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -167,7 +226,7 @@ const STYLE = `
   .dialog h2 { margin: 0 0 12px; font-size: 20px; font-weight: 500; padding-right: 32px; }
   .close { position: absolute; top: 12px; right: 12px; color: var(--secondary-text-color); }
   .detail { display: grid; grid-template-columns: 140px 1fr; gap: 20px; }
-  @media (max-width: 560px) { .detail { grid-template-columns: 1fr; } .detail .cover { max-width: 160px; } }
+  @media (max-width: 560px) { .detail { grid-template-columns: minmax(0, 1fr); } .detail .cover { max-width: 160px; } }
   .detail .cover { aspect-ratio: 2/3; border-radius: 8px; overflow: hidden; background: var(--secondary-background-color); }
   .detail .cover img { width: 100%; height: 100%; object-fit: cover; }
   .field { margin-bottom: 14px; }
@@ -246,8 +305,8 @@ const STYLE = `
     animation: spin .8s linear infinite;
   }
   .spinner[hidden], .field[hidden] { display: none; }
-  .datebox { display: flex; align-items: center; gap: 4px; }
-  .datebox input[type="date"] { flex: 1; min-width: 0; box-sizing: border-box; }
+  .datebox { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .datebox input[type="date"] { flex: 1 1 130px; min-width: 0; box-sizing: border-box; }
   .datebox button { padding: 6px 8px; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .dur { gap: 6px; flex-wrap: wrap; margin: 8px 0; }
@@ -268,6 +327,32 @@ const STYLE = `
   .scanbox video:not([hidden])::after { content: ""; }
   .scan .muted { margin-top: 8px; }
   .results { max-height: 46vh; overflow-y: auto; }
+  .lenny { position: fixed; right: 16px; bottom: 16px; z-index: 20; display: flex; align-items: flex-end; gap: 6px;
+    pointer-events: auto; cursor: pointer; animation: lenny-in .45s cubic-bezier(.2,1.3,.4,1) both; }
+  .lenny.out { animation: lenny-out .4s ease-in forwards; }
+  .lenny .bubble { position: relative; max-width: 210px; background: var(--card-background-color, #fff); color: var(--primary-text-color);
+    border: 2px solid var(--primary-color); border-radius: 16px; padding: 10px 14px; font-size: 14px; line-height: 1.3;
+    box-shadow: 0 4px 16px rgba(0,0,0,.25); transform-origin: 100% 100%; animation: bubble-pop .4s .25s cubic-bezier(.2,1.5,.4,1) both; }
+  .lenny .bubble::after { content: ""; position: absolute; right: -9px; bottom: 14px; width: 14px; height: 14px; background: inherit;
+    border-right: 2px solid var(--primary-color); border-top: 2px solid var(--primary-color); transform: rotate(45deg); }
+  .lenny .bubble b { display: block; font-size: 12px; color: var(--primary-color); margin-bottom: 2px; letter-spacing: .04em; }
+  .lenny-svg { width: 110px; height: 110px; flex: none; overflow: visible; filter: drop-shadow(0 4px 6px rgba(0,0,0,.25)); }
+  .lenny .hop { animation: lenny-hop .7s .3s ease-in-out 3; transform-origin: 128px 212px; }
+  .lenny .sp { animation: lenny-twinkle .9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .lenny .s2 { animation-delay: .2s; } .lenny .s3 { animation-delay: .4s; } .lenny .s4 { animation-delay: .6s; }
+  @keyframes lenny-in { from { transform: translateY(140%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes lenny-out { to { transform: translateY(140%); opacity: 0; } }
+  @keyframes bubble-pop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes lenny-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 20% { transform: translateY(0) scale(1.05, .92); }
+    50% { transform: translateY(-26px) scale(.97, 1.04); } 80% { transform: translateY(0) scale(1.05, .92); } }
+  @keyframes lenny-twinkle { from { transform: scale(.5) rotate(0); opacity: .4; } to { transform: scale(1.15) rotate(25deg); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .lenny, .lenny.out, .lenny .bubble, .lenny .hop, .lenny .sp { animation: none; }
+    .lenny.out { opacity: 0; transition: opacity .3s; }
+  }
+  .rw { display: flex; flex-direction: column; gap: 4px; }
+  .selopts { display: flex; gap: 8px; padding: 0 4px 4px 56px; }
+  .selopts select { flex: 1; min-width: 0; }
   .result:disabled { opacity: .6; cursor: default; }
   .badge { font-size: 12px; color: var(--primary-color); white-space: nowrap; flex: none; }
   .badge.done { color: var(--secondary-text-color); }
@@ -330,6 +415,10 @@ class BooksPanel extends HTMLElement {
   }
 
   connectedCallback() {
+    if (!this._popHandler) {
+      this._popHandler = () => this._onPopState();
+      window.addEventListener("popstate", this._popHandler);
+    }
     if (!this._coverHandler) {
       this._coverHandler = (ev) => this._coverFailed(ev);
       this.shadowRoot.addEventListener("error", this._coverHandler, true);
@@ -338,6 +427,10 @@ class BooksPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    if (this._popHandler) {
+      window.removeEventListener("popstate", this._popHandler);
+      this._popHandler = null;
+    }
     if (this._unsub) {
       this._unsub.then((unsub) => unsub()).catch(() => {});
       this._unsub = null;
@@ -391,6 +484,7 @@ class BooksPanel extends HTMLElement {
       </div>
       <main id="main"></main>
       <div id="dialog"></div>
+      <div id="lenny"></div>
     `;
     const menu = this.shadowRoot.querySelector("ha-menu-button");
     menu.hass = this._hass;
@@ -470,7 +564,7 @@ class BooksPanel extends HTMLElement {
         <div class="card current">
           <div class="info">
             <div class="label">Aktuelles Buch</div>
-            <div class="sub" style="margin-top:8px">Du liest gerade nichts. Wähle ein Buch aus „Will lesen“.</div>
+            <div class="sub" style="margin-top:8px">Du liest gerade nichts. Wähle ein Buch aus „Ungelesen“.</div>
           </div>
         </div>`;
 
@@ -530,11 +624,63 @@ class BooksPanel extends HTMLElement {
     main.querySelector("#add-empty")?.addEventListener("click", () => this._openAdd());
   }
 
-  _closeDialog() {
+  // Lenny freut sich, wenn ein Buch auf „Gelesen“/„Gehört“ gesetzt wird. Verschwindet von selbst.
+  _lenny(book) {
+    const host = this.shadowRoot.getElementById("lenny");
+    if (!host) return;
+    clearTimeout(this._lennyTimer);
+    const lines = isAudio(book) ? LENNY_AUDIO : LENNY_TEXT;
+    host.innerHTML = `
+      <div class="lenny" role="status" aria-live="polite" title="Zum Schließen tippen">
+        <div class="bubble"><b>Lenny</b>${esc(lines[Math.floor(Math.random() * lines.length)])}</div>
+        ${LENNY_SVG}
+      </div>`;
+    const box = host.querySelector(".lenny");
+    const hide = () => {
+      clearTimeout(this._lennyTimer);
+      box.classList.add("out");
+      setTimeout(() => { if (host.contains(box)) host.innerHTML = ""; }, 450);
+    };
+    box.addEventListener("click", hide);
+    this._lennyTimer = setTimeout(hide, 4800);
+  }
+
+  // Android-Zurück-Taste: Ein offener Dialog bekommt einen Verlaufseintrag, damit „Zurück“
+  // den Dialog schließt und nicht die Seite verlässt.
+  _pushDialogHistory() {
+    if (this._histPushed) return;
+    if (this._ignorePops > 0) { this._pendingPush = true; return; }
+    try {
+      history.pushState({ ...(history.state || {}), booksDialog: true }, "");
+      this._histPushed = true;
+    } catch (_) { /* ohne Verlauf bleibt alles beim Alten */ }
+  }
+
+  _onPopState() {
+    if (this._ignorePops > 0) {
+      this._ignorePops--;
+      if (this._ignorePops === 0 && this._pendingPush) {
+        this._pendingPush = false;
+        if (this._dialog) this._pushDialogHistory();
+      }
+      return;
+    }
+    if (this._histPushed && this._dialog) this._closeDialog(true);
+  }
+
+  _closeDialog(fromBack = false) {
     this._stopScan?.();
     this._stopScan = null;
     this._dialog = null;
     this.shadowRoot.getElementById("dialog").innerHTML = "";
+    if (this._histPushed) {
+      this._histPushed = false;
+      if (!fromBack) {
+        // normales Schließen: den eigenen Verlaufseintrag wieder entfernen
+        this._ignorePops = (this._ignorePops || 0) + 1;
+        try { history.back(); } catch (_) { this._ignorePops = 0; }
+      }
+    }
   }
 
   _showDialog(inner) {
@@ -546,6 +692,7 @@ class BooksPanel extends HTMLElement {
           ${inner}
         </div>
       </div>`;
+    this._pushDialogHistory();
     const overlay = host.querySelector(".overlay");
     overlay.addEventListener("click", (ev) => {
       if (ev.target === overlay) this._closeDialog();
@@ -560,7 +707,10 @@ class BooksPanel extends HTMLElement {
     const MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
     const all = this._data.books;
     const yearOf = (iso) => new Date(iso).getFullYear();
-    const finished = all.filter((b) => b.status === "read" && b.finished);
+    // „Beendet am“ ist optional: gelesene Bücher ohne Datum zählen nur unter „Alle Jahre“.
+    const read = all.filter((b) => b.status === "read");
+    const finished = read.filter((b) => b.finished);
+    const undated = read.filter((b) => !b.finished);
     const years = [...new Set(finished.map((b) => yearOf(b.finished)))].sort((a, b) => b - a);
     const nowYear = new Date().getFullYear();
     if (this._statYear === undefined) this._statYear = years.includes(nowYear) || !years.length ? nowYear : years[0];
@@ -569,7 +719,7 @@ class BooksPanel extends HTMLElement {
     const fmt = this._statFmt;
 
     const inYear = (b, iso) => year === "all" || yearOf(iso) === year;
-    const yearScope = finished.filter((b) => inYear(b, b.finished));
+    const yearScope = year === "all" ? [...finished, ...undated] : finished.filter((b) => inYear(b, b.finished));
     const scope = yearScope.filter((b) => fmt === "all" || b.format === fmt);
     const abandoned = all.filter(
       (b) => b.status === "abandoned" && (fmt === "all" || b.format === fmt) &&
@@ -583,7 +733,7 @@ class BooksPanel extends HTMLElement {
     const rated = scope.filter((b) => b.rating);
     const avgRating = rated.length ? rated.reduce((n, b) => n + b.rating, 0) / rated.length : null;
     const durations = scope
-      .filter((b) => b.started)
+      .filter((b) => b.started && b.finished)
       .map((b) => ({ b, days: (new Date(b.finished) - new Date(b.started)) / 86400000 }))
       .filter((d) => d.days >= 1 / 24);
     const avgDays = durations.length ? durations.reduce((n, d) => n + d.days, 0) / durations.length : null;
@@ -595,7 +745,7 @@ class BooksPanel extends HTMLElement {
     if (year === "all") {
       const ys = [...years].reverse();
       labels = ys.map(String);
-      bucket = (b) => ys.indexOf(yearOf(b.finished));
+      bucket = (b) => (b.finished ? ys.indexOf(yearOf(b.finished)) : -1);
     } else {
       labels = MONTHS;
       bucket = (b) => new Date(b.finished).getMonth();
@@ -657,7 +807,7 @@ class BooksPanel extends HTMLElement {
           ${FORMATS.map((f) => chip("sfmt", f.key, f.short, fmt === f.key)).join("")}
         </div>
       </div>
-      ${finished.length === 0 ? `<div class="card empty">Noch keine gelesenen Bücher. Sobald du ein Buch auf „Gelesen“ setzt, erscheint hier deine Statistik.</div>` : `
+      ${read.length === 0 ? `<div class="card empty">Noch keine gelesenen Bücher. Sobald du ein Buch auf „Gelesen“ setzt, erscheint hier deine Statistik.</div>` : `
       <div class="kpis">
         <div class="card"><div class="label">${audioOnlyStats ? "Bücher gehört" : hasAudioScope ? "Gelesen/Gehört" : "Bücher gelesen"}</div><div class="big">${scope.length}</div></div>
         ${audioOnlyStats ? "" : `<div class="card"><div class="label">Seiten</div><div class="big">${num(totalPages)}</div></div>`}
@@ -946,7 +1096,9 @@ class BooksPanel extends HTMLElement {
 
   async _update(id, changes) {
     try {
-      await this._ws({ type: "books/update", book_id: id, ...changes });
+      const before = this._book(id)?.status;
+      const res = await this._ws({ type: "books/update", book_id: id, ...changes });
+      if (res?.book?.status === "read" && before && before !== "read") this._lenny(res.book);
     } catch (err) {
       const el = this.shadowRoot.getElementById("err");
       if (el) el.textContent = err.message || String(err);
@@ -1070,7 +1222,17 @@ class BooksPanel extends HTMLElement {
         const badge = have ? "✓ In deiner Bibliothek"
           : sel ? `✓ Ausgewählt<br><span class="muted">${esc(FORMAT_LABEL[sel.format] || sel.format)} · ${esc(statusLabel(sel.status, sel.format))}</span>`
           : "Auswählen";
+        const opts = !sel ? "" : `
+          <div class="selopts" data-key="${esc(keyOf(r))}">
+            <select class="sel-fmt" aria-label="Format für „${esc(r.title)}“">
+              ${FORMATS.map((f) => `<option value="${f.key}" ${f.key === sel.format ? "selected" : ""}>${f.label}</option>`).join("")}
+            </select>
+            <select class="sel-list" aria-label="Liste für „${esc(r.title)}“">
+              ${STATUSES.map((st) => `<option value="${st.key}" ${st.key === sel.status ? "selected" : ""}>${statusLabel(st.key, sel.format)}</option>`).join("")}
+            </select>
+          </div>`;
         return `
+          <div class="rw">
           <button type="button" class="result ${sel ? "selected" : ""}" data-i="${i}" aria-pressed="${sel ? "true" : "false"}" ${have ? "disabled" : ""}>
             ${r.cover_url ? `<img src="${esc(r.cover_url)}" alt="" loading="lazy" data-ph="${esc(r.title)}">` : `<div class="ph">${esc(r.title)}</div>`}
             <div class="info">
@@ -1079,8 +1241,23 @@ class BooksPanel extends HTMLElement {
               <div class="muted">${esc(meta(r))}${r.isbn ? ` · ISBN ${esc(r.isbn)}` : ""}</div>
             </div>
             <div class="badge ${have ? "done" : ""}">${badge}</div>
-          </button>`;
+          </button>${opts}</div>`;
       }).join("");
+      // Format und Liste lassen sich für jedes gewählte Buch noch ändern.
+      resultsEl.querySelectorAll(".selopts").forEach((box) => {
+        const entry = this._dialog.selected.get(box.dataset.key);
+        if (!entry) return;
+        box.querySelector(".sel-fmt").addEventListener("change", (ev) => {
+          entry.format = ev.target.value;
+          entry.minutes = entry.format === "audiobook" ? durationMinutes() : 0;
+          this._lastFormat = entry.format;
+          renderResults();
+        });
+        box.querySelector(".sel-list").addEventListener("change", (ev) => {
+          entry.status = ev.target.value;
+          renderResults();
+        });
+      });
       resultsEl.querySelectorAll(".result").forEach((el) =>
         el.addEventListener("click", () => toggleResult(+el.dataset.i))
       );
@@ -1126,7 +1303,7 @@ class BooksPanel extends HTMLElement {
         if (this._dialog?.type !== "add" || seq !== this._dialog.seq) return;
         this._dialog.results = results;
         hint.innerHTML = results.length
-          ? `${results.length} Treffer. Ein Klick wählt ein Buch aus, ein zweiter wählt es wieder ab.`
+          ? `${results.length} Treffer. Ein Klick wählt ein Buch aus, ein zweiter wählt es wieder ab. Format und Liste stellst du direkt unter dem gewählten Buch ein.`
           : `Nichts gefunden. Probiere nur den Titel oder die ISBN${this._lang === "de" ? ', oder <a href="#" id="all-langs">suche in allen Sprachen</a>' : ""}.`;
         dlg.querySelector("#all-langs")?.addEventListener("click", (ev) => {
           ev.preventDefault();

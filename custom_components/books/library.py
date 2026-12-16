@@ -22,6 +22,7 @@ from .const import (
     FORMAT_PAPER,
     FORMATS,
     SIGNAL_UPDATED,
+    STATUS_ABANDONED,
     STATUS_READ,
     STATUS_READING,
     STATUSES,
@@ -286,9 +287,10 @@ class BookLibrary:
         if book.total and page > book.total:
             page = book.total
         book.current_page = page
-        if book.status != STATUS_READING and page > 0 and book.status != STATUS_READ:
+        # „Abgebrochen“ bleibt, auch wenn die Seite geändert wird.
+        if book.status not in (STATUS_READING, STATUS_READ, STATUS_ABANDONED) and page > 0:
             self._apply_status(book, STATUS_READING)
-        if book.total and page >= book.total:
+        if book.total and page >= book.total and book.status != STATUS_ABANDONED:
             self._apply_status(book, STATUS_READ)
         self._changed()
 
@@ -361,10 +363,6 @@ class BookLibrary:
         """
         new_started = book.started if started is None else _date_to_iso(started)
         new_finished = book.finished if finished is None else _date_to_iso(finished)
-        if finished == "" and book.status == STATUS_READ:
-            raise ServiceValidationError(
-                "Bei gelesenen Büchern braucht es ein „Beendet am“."
-            )
         if finished and book.status != STATUS_READ:
             raise ServiceValidationError(
                 "„Beendet am“ gibt es nur bei gelesenen Büchern."

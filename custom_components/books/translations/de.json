@@ -15,8 +15,11 @@
   },
   "entity": {
     "todo": {
+      "wishlist": {
+        "name": "Wunschliste"
+      },
       "want_to_read": {
-        "name": "Will lesen"
+        "name": "Ungelesen"
       },
       "reading": {
         "name": "Lese gerade"
@@ -46,7 +49,8 @@
   "selector": {
     "status": {
       "options": {
-        "want_to_read": "Will lesen",
+        "wishlist": "Wunschliste",
+        "want_to_read": "Ungelesen",
         "reading": "Lese gerade",
         "read": "Gelesen",
         "abandoned": "Abgebrochen"
