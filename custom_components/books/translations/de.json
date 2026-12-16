@@ -154,6 +154,24 @@
           "description": "Neues Format."
         }
       }
+    },
+    "set_dates": {
+      "name": "Daten setzen",
+      "description": "Setzt Beginn und Ende des Lesens eines Buchs (JJJJ-MM-TT). Leer löscht das Datum. „Beendet am“ gibt es nur bei gelesenen Büchern.",
+      "fields": {
+        "book": {
+          "name": "Buch",
+          "description": "Titel, ISBN oder ID des Buchs."
+        },
+        "started": {
+          "name": "Begonnen am",
+          "description": "Datum des Lesebeginns, z. B. 2026-12-01."
+        },
+        "finished": {
+          "name": "Beendet am",
+          "description": "Datum des Leseendes, z. B. 2026-12-16."
+        }
+      }
     }
   },
   "exceptions": {

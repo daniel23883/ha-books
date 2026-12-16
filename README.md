@@ -71,8 +71,16 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   Laufzeit bei Audible. In den Details kannst du die Dauer ändern oder bei Audible zwischen
   mehreren Fassungen wählen (zum Beispiel gekürzt oder ungekürzt). Findet sich nichts,
   bleibt das Feld leer und du kannst es von Hand füllen.
-- **Ein Klick auf ein Buch** öffnet die Details: Liste und Format wechseln, Seite per Schieberegler,
-  1 bis 5 Sterne, Notizen, Löschen.
+- **Ein Klick auf ein Buch** öffnet die Details: Format und Liste wechseln, „Seiten gesamt“,
+  „Begonnen am“ und „Beendet am“, Seite per Schieberegler, 1 bis 5 Sterne, Notizen, Löschen.
+  „Hinzugefügt am“ bleibt davon getrennt. „Begonnen am“ füllt sich beim ersten „Lese gerade“
+  von selbst, du kannst es jederzeit ändern (nicht in der Zukunft und nicht nach dem Ende).
+  Setzt du ein Buch direkt auf „Gelesen“, bleibt der Beginn leer, bis du ihn einträgst.
+- **Seitenzahl:** Sie kommt bevorzugt aus dem Katalog der Deutschen Nationalbibliothek (genau
+  die Ausgabe zur ISBN), sonst aus Open Library und Google Books. Fehlt sie trotzdem, trägst du
+  sie in den Details bei „Seiten gesamt“ ein. Ohne Seitenzahl gibt es keinen Fortschrittsbalken.
+- **Cover** holt Home Assistant selbst und liefert sie unter `/api/books_cover/<ISBN>` aus. Lädt
+  ein Cover einmal nicht, zeigt das Panel den Titel als Platzhalter.
 
 Die To-do-Listen, Sensoren und Services unten funktionieren weiterhin für
 Automationen, Dashboards und Assist.
@@ -107,6 +115,13 @@ action: books.set_page
 data:
   book: Der Hobbit
   page: 120
+
+# Begonnen am / Beendet am setzen (leer löscht, "Beendet am" nur bei gelesenen Büchern)
+action: books.set_dates
+data:
+  book: Der Hobbit
+  started: "2026-12-01"
+  finished: "2026-12-16"
 
 # Liste wechseln
 action: books.set_status

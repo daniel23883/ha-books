@@ -1,8 +1,10 @@
 """Cover über das Backend abrufen und ausliefern.
 
-Der Browser lädt Cover der Deutschen Nationalbibliothek manchmal nicht (Hotlink-Schutz,
-Referer, Mixed Content). Deshalb holt Home Assistant das Bild selbst und liefert es unter
-einer eigenen Adresse aus. Fehlt es dort, wird auf Open Library ausgewichen.
+Die Deutsche Nationalbibliothek schützt ihren Cover-Dienst mit einer Bot-Abwehr: Wer sich
+wie ein Browser meldet (User-Agent mit „Mozilla“), bekommt statt des Bildes eine HTML-Seite
+mit Rechenaufgabe. Deshalb holt Home Assistant das Bild selbst, mit ehrlichem
+Programm-User-Agent, und liefert es unter einer eigenen Adresse aus. Fehlt es dort, wird auf
+Open Library ausgewichen.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections import OrderedDict
 
 import aiohttp
@@ -19,7 +22,12 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import COVER_VIEW_URL, DNB_COVER_URL, OPEN_LIBRARY_ISBN_COVER_URL
+from .const import (
+    COVER_VIEW_URL,
+    DNB_COVER_URL,
+    OPEN_LIBRARY_ISBN_COVER_URL,
+    USER_AGENT,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,15 +36,16 @@ _TIMEOUT = aiohttp.ClientTimeout(total=8)
 _MAX_BYTES = 2_000_000
 _MIN_BYTES = 800  # kleinere Antworten sind Platzhalter oder Fehlerseiten
 _CACHE_SIZE = 200
-# Wie ein Browser auftreten: manche Server verweigern unbekannte Clients.
-_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; HomeAssistant-Books)",
-    "Accept": "image/*",
-}
+# Ehrlicher Programm-User-Agent: ein Browser-User-Agent löst die DNB-Bot-Abwehr aus.
+_HEADERS = {"User-Agent": USER_AGENT, "Accept": "image/*"}
 
-# isbn -> (Bytes, Content-Type) oder None, wenn nirgends ein Cover existiert
-_CACHE: OrderedDict[str, tuple[bytes, str] | None] = OrderedDict()
-_MISSING_TTL_CACHE = 500
+# isbn -> (Bytes, Content-Type). Gefunden bleibt im Speicher (die ältesten fliegen raus).
+_CACHE: OrderedDict[str, tuple[bytes, str]] = OrderedDict()
+# isbn -> Zeitpunkt, bis zu dem „kein Cover“ gilt. Kurz, damit sich Fehlschläge
+# (z. B. eine Bot-Abwehr-Seite) nicht festsetzen.
+_MISSING: dict[str, float] = {}
+_MISSING_SECONDS = 3600
+_MISSING_MAX = 2000
 
 
 def valid_isbn(isbn: str) -> bool:
@@ -75,6 +84,8 @@ async def async_get_cover(hass: HomeAssistant, isbn: str) -> tuple[bytes, str] |
     if isbn in _CACHE:
         _CACHE.move_to_end(isbn)
         return _CACHE[isbn]
+    if _MISSING.get(isbn, 0) > time.monotonic():
+        return None
     found = None
     failed = False
     for template in (DNB_COVER_URL, OPEN_LIBRARY_ISBN_COVER_URL):
@@ -85,8 +96,12 @@ async def async_get_cover(hass: HomeAssistant, isbn: str) -> tuple[bytes, str] |
             continue
         if found:
             break
-    if found is None and failed:
-        return None  # Netzwerkproblem: nicht als „kein Cover“ merken
+    if found is None:
+        if not failed:  # Netzwerkproblem: gar nicht merken, gleich wieder versuchen
+            if len(_MISSING) > _MISSING_MAX:
+                _MISSING.clear()
+            _MISSING[isbn] = time.monotonic() + _MISSING_SECONDS
+        return None
     _CACHE[isbn] = found
     while len(_CACHE) > _CACHE_SIZE:
         _CACHE.popitem(last=False)

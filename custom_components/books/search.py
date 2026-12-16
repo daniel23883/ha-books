@@ -438,9 +438,11 @@ async def _dnb_cover(hass: HomeAssistant, isbn: str) -> str | None:
         cover = await async_get_cover(hass, isbn)
     except Exception:  # noqa: BLE001
         return None
+    if not cover:
+        return None  # „kein Cover“ merkt sich das Backend selbst, und nur kurz
     if len(_COVER_CACHE) > 2000:
         _COVER_CACHE.clear()
-    _COVER_CACHE[isbn] = local_url(isbn) if cover else None
+    _COVER_CACHE[isbn] = local_url(isbn)
     return _COVER_CACHE[isbn]
 
 
@@ -457,6 +459,44 @@ async def _german_covers(hass: HomeAssistant, results: list[BookInfo]) -> None:
             info.cover_url = cover
 
 
+_MARC = {"srw": "http://www.loc.gov/zing/srw/", "m": "http://www.loc.gov/MARC21/slim"}
+_EXTENT = re.compile(r"(\d{2,4})\s*(?:Seiten|S\.|Blatt|Bl\.)")
+
+
+def _parse_marc_pages(xml_text: str) -> int | None:
+    """Seitenzahl aus dem Feld „Umfang“ (MARC 300$a) des ersten passenden Datensatzes."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return None
+    for rec in root.iterfind(".//m:record", _MARC):
+        for sub in rec.iterfind("m:datafield[@tag='300']/m:subfield[@code='a']", _MARC):
+            match = _EXTENT.search(sub.text or "")
+            if match and 20 <= int(match.group(1)) <= 5000:
+                return int(match.group(1))
+    return None
+
+
+async def _dnb_pages(hass: HomeAssistant, isbn: str) -> int | None:
+    """Seitenzahl genau dieser Ausgabe aus dem DNB-Katalog (über die ISBN)."""
+    session = async_get_clientsession(hass)
+    params = {
+        "version": "1.1",
+        "operation": "searchRetrieve",
+        "query": f"isbn={isbn}",
+        "recordSchema": "MARC21-xml",
+        "maximumRecords": "3",
+    }
+    try:
+        async with session.get(
+            DNB_SRU_URL, params=params, headers={"User-Agent": USER_AGENT}, timeout=_TIMEOUT
+        ) as resp:
+            resp.raise_for_status()
+            return _parse_marc_pages(await resp.text())
+    except Exception:  # noqa: BLE001 - die Seitenzahl ist nur ein Zusatz
+        return None
+
+
 # --- Seitenzahl nachtragen ----------------------------------------------------
 
 
@@ -468,6 +508,10 @@ async def async_find_pages(
     api_key: str | None = None,
 ) -> int | None:
     """Seitenzahl aus anderen Quellen: erst über die ISBN, dann über Titel und Autor."""
+    if isbn and (isbn := normalize_isbn(isbn)):
+        # Genau diese Ausgabe aus dem DNB-Katalog, das ist die verlässlichste Quelle.
+        if pages := await _dnb_pages(hass, isbn):
+            return pages
     attempts: list[tuple[str, Any]] = []
     if isbn:
         attempts.append(("isbn", isbn))

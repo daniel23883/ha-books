@@ -200,6 +200,8 @@ async def ws_add(
         vol.Optional("pages"): vol.All(int, vol.Range(min=0)),
         vol.Optional("duration"): vol.All(int, vol.Range(min=0, max=100000)),
         vol.Optional("cover_url"): _COVER_OR_EMPTY,
+        vol.Optional("started"): vol.Any("", vol.All(str, vol.Length(max=40))),
+        vol.Optional("finished"): vol.Any("", vol.All(str, vol.Length(max=40))),
     }
 )
 @callback
@@ -231,6 +233,11 @@ def ws_update(
             library.set_format(book, msg["format"])
         if "status" in msg:
             library.set_status(book, msg["status"])
+        if "started" in msg or "finished" in msg:
+            # nach dem Status, der „Beendet am“ sonst wieder auf heute setzen würde
+            library.set_dates(
+                book, started=msg.get("started"), finished=msg.get("finished")
+            )
         if "page" in msg:
             library.set_page(book, msg["page"])
         if "rating" in msg:

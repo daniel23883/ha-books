@@ -154,6 +154,24 @@
           "description": "New format."
         }
       }
+    },
+    "set_dates": {
+      "name": "Set dates",
+      "description": "Sets the start and finish date of a book (YYYY-MM-DD). Empty clears the date. The finish date only exists for books marked as read.",
+      "fields": {
+        "book": {
+          "name": "Book",
+          "description": "Title, ISBN or ID of the book."
+        },
+        "started": {
+          "name": "Started on",
+          "description": "Date reading started, e.g. 2026-12-01."
+        },
+        "finished": {
+          "name": "Finished on",
+          "description": "Date reading finished, e.g. 2026-12-16."
+        }
+      }
     }
   },
   "exceptions": {

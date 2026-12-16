@@ -129,7 +129,9 @@ async def test_custom_cover_link(hass, setup_entry, hass_ws_client):
 
 async def test_german_cover_from_dnb_is_preferred(hass, aioclient_mock):
     _COVER_CACHE.clear()
+    covers._MISSING.clear()
     covers._CACHE.clear()
+    covers._MISSING.clear()
     aioclient_mock.get(
         GOOGLE_BOOKS_URL,
         json={"items": [{"volumeInfo": {
@@ -157,7 +159,9 @@ async def test_german_cover_from_dnb_is_preferred(hass, aioclient_mock):
 
 async def test_foreign_cover_not_used_for_german_edition(hass, aioclient_mock):
     _COVER_CACHE.clear()
+    covers._MISSING.clear()
     covers._CACHE.clear()
+    covers._MISSING.clear()
     aioclient_mock.get(
         GOOGLE_BOOKS_URL,
         json={"items": [

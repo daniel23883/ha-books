@@ -81,6 +81,22 @@ set_page:
           max: 10000
           mode: box
 
+set_dates:
+  fields:
+    book:
+      required: true
+      example: "Der Herr der Ringe"
+      selector:
+        text:
+    started:
+      example: "2026-12-01"
+      selector:
+        text:
+    finished:
+      example: "2026-12-16"
+      selector:
+        text:
+
 rate:
   fields:
     book:

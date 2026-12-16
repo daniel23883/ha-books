@@ -53,6 +53,13 @@ const stars = (rating) =>
 
 const formatDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString("de-DE") : "";
+// Zeitstempel -> Wert für <input type="date"> (Ortszeit, JJJJ-MM-TT)
+const isoToDate = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const todayDate = () => isoToDate(new Date().toISOString());
 
 const STYLE = `
   :host {
@@ -231,7 +238,8 @@ const STYLE = `
     border: 2px solid var(--divider-color); border-top-color: var(--primary-color);
     animation: spin .8s linear infinite;
   }
-  .spinner[hidden] { display: none; }
+  .spinner[hidden], .field[hidden] { display: none; }
+  .field input[type="date"] { width: 100%; box-sizing: border-box; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .dur { gap: 6px; flex-wrap: wrap; margin: 8px 0; }
   .dur input[type=number] { width: 72px; flex: none; }
@@ -301,7 +309,22 @@ class BooksPanel extends HTMLElement {
     this.shadowRoot.querySelector(".logo").title = version ? `${name} ${version}` : name;
   }
 
+  _coverFailed(ev) {
+    // Lädt ein Cover nicht, zeigt das Panel den Titel-Platzhalter statt eines kaputten Bilds.
+    const img = ev.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.ph === undefined) return;
+    const ph = document.createElement("div");
+    ph.className = `ph ${img.className}`.trim();
+    ph.textContent = img.dataset.ph;
+    if (img.closest(".detail")) ph.style.height = "100%";
+    img.replaceWith(ph);
+  }
+
   connectedCallback() {
+    if (!this._coverHandler) {
+      this._coverHandler = (ev) => this._coverFailed(ev);
+      this.shadowRoot.addEventListener("error", this._coverHandler, true);
+    }
     if (this._hass && !this._unsub) this._subscribe();
   }
 
@@ -381,7 +404,7 @@ class BooksPanel extends HTMLElement {
 
   _coverHtml(book, cls = "") {
     return book.cover_url
-      ? `<img class="${cls}" src="${esc(book.cover_url)}" alt="" loading="lazy">`
+      ? `<img class="${cls}" src="${esc(book.cover_url)}" alt="" loading="lazy" data-ph="${esc(book.title)}">`
       : `<div class="ph ${cls}">${esc(book.title)}</div>`;
   }
 
@@ -678,7 +701,7 @@ class BooksPanel extends HTMLElement {
     const dlg = this._showDialog(`
       <h2>${esc(book.title)}</h2>
       <div class="detail">
-        <div class="cover">${book.cover_url ? `<img src="${esc(book.cover_url)}" alt="">` : `<div class="ph" style="height:100%">${esc(book.title)}</div>`}</div>
+        <div class="cover">${book.cover_url ? `<img src="${esc(book.cover_url)}" alt="" data-ph="${esc(book.title)}">` : `<div class="ph" style="height:100%">${esc(book.title)}</div>`}</div>
         <div>
           <div class="sub" style="margin-bottom:12px">
             ${esc(book.author || "Autor unbekannt")}
@@ -697,6 +720,21 @@ class BooksPanel extends HTMLElement {
               <select id="status">
                 ${STATUSES.map((s) => `<option value="${s.key}" ${s.key === book.status ? "selected" : ""}>${statusLabel(s.key, book.format)}</option>`).join("")}
               </select>
+            </div>
+          </div>
+          ${audio ? "" : `
+          <div class="field">
+            <label>Seiten gesamt <span class="muted">(optional, für den Fortschritt)</span></label>
+            <input type="number" id="pages-total" min="0" max="10000" placeholder="unbekannt" value="${book.pages || ""}">
+          </div>`}
+          <div class="row two">
+            <div class="field">
+              <label>Begonnen am</label>
+              <input type="date" id="d-start" max="${todayDate()}" value="${isoToDate(book.started)}">
+            </div>
+            <div class="field" id="d-end-field" ${book.status === "read" ? "" : "hidden"}>
+              <label>Beendet am</label>
+              <input type="date" id="d-end" max="${todayDate()}" value="${isoToDate(book.finished)}">
             </div>
           </div>
           ${audio ? `
@@ -790,6 +828,15 @@ class BooksPanel extends HTMLElement {
       }
     });
 
+    dlg.querySelector("#pages-total")?.addEventListener("change", (ev) =>
+      this._update(id, { pages: Math.max(0, parseInt(ev.target.value || "0", 10)) })
+    );
+    dlg.querySelector("#d-start").addEventListener("change", (ev) =>
+      this._update(id, { started: ev.target.value })
+    );
+    dlg.querySelector("#d-end").addEventListener("change", (ev) =>
+      this._update(id, { finished: ev.target.value })
+    );
     dlg.querySelector("#status").addEventListener("change", (ev) =>
       this._update(id, { status: ev.target.value })
     );
@@ -811,7 +858,7 @@ class BooksPanel extends HTMLElement {
     this._refreshDetail();
   }
 
-  _refreshDetail() {
+  _refreshDetail(force = false) {
     if (this._dialog?.type !== "detail") return;
     const dlg = this.shadowRoot.querySelector(".dialog");
     const book = this._book(this._dialog.id);
@@ -825,7 +872,7 @@ class BooksPanel extends HTMLElement {
     const coverImg = dlg.querySelector(".detail .cover");
     if (coverImg && coverImg.dataset.url !== (book.cover_url || "")) {
       coverImg.dataset.url = book.cover_url || "";
-      coverImg.innerHTML = book.cover_url ? `<img src="${esc(book.cover_url)}" alt="">` : `<div class="ph" style="height:100%">${esc(book.title)}</div>`;
+      coverImg.innerHTML = book.cover_url ? `<img src="${esc(book.cover_url)}" alt="" data-ph="${esc(book.title)}">` : `<div class="ph" style="height:100%">${esc(book.title)}</div>`;
     }
     const starsEl = dlg.querySelector("#stars");
     starsEl.innerHTML = [1, 2, 3, 4, 5].map((n) =>
@@ -855,10 +902,26 @@ class BooksPanel extends HTMLElement {
       durNow.value = d ? Math.floor(d / 60) : "";
       dlg.querySelector("#dur-m").value = d ? d % 60 : "";
     }
-    const parts = [`Hinzugefügt am ${formatDate(book.added)}`];
-    if (book.started) parts.push(`begonnen am ${formatDate(book.started)}`);
-    if (book.finished) parts.push(`beendet am ${formatDate(book.finished)}`);
-    dlg.querySelector("#dates").textContent = parts.join(", ");
+    const sync = (el, value) => {
+      if (el && (force || this.shadowRoot.activeElement !== el)) el.value = value;
+    };
+    sync(dlg.querySelector("#pages-total"), book.pages || "");
+    sync(dlg.querySelector("#d-start"), isoToDate(book.started));
+    sync(dlg.querySelector("#d-end"), isoToDate(book.finished));
+    const endField = dlg.querySelector("#d-end-field");
+    if (endField) endField.hidden = book.status !== "read";
+    const maxNow = totalOf(book) || Math.max(book.current_page + (isAudio(book) ? 300 : 0), isAudio(book) ? 600 : 500);
+    if (range) range.max = maxNow;
+    if (num) num.max = maxNow;
+    const pctEl = dlg.querySelector("#pct");
+    if (pctEl && num) {
+      const total = totalOf(book);
+      const page = +num.value || 0;
+      pctEl.textContent = total
+        ? `(${Math.round((Math.min(page, total) / total) * 100)} %${isAudio(book) ? `, ${hm(page)}` : ""})`
+        : (isAudio(book) && page ? `(${hm(page)})` : "");
+    }
+    dlg.querySelector("#dates").textContent = `Hinzugefügt am ${formatDate(book.added)}`;
   }
 
   async _update(id, changes) {
@@ -867,6 +930,7 @@ class BooksPanel extends HTMLElement {
     } catch (err) {
       const el = this.shadowRoot.getElementById("err");
       if (el) el.textContent = err.message || String(err);
+      this._refreshDetail(true); // abgelehnte Eingaben zurücksetzen
     }
   }
 
@@ -988,7 +1052,7 @@ class BooksPanel extends HTMLElement {
           : "Auswählen";
         return `
           <button type="button" class="result ${sel ? "selected" : ""}" data-i="${i}" aria-pressed="${sel ? "true" : "false"}" ${have ? "disabled" : ""}>
-            ${r.cover_url ? `<img src="${esc(r.cover_url)}" alt="" loading="lazy">` : `<div class="ph">${esc(r.title)}</div>`}
+            ${r.cover_url ? `<img src="${esc(r.cover_url)}" alt="" loading="lazy" data-ph="${esc(r.title)}">` : `<div class="ph">${esc(r.title)}</div>`}
             <div class="info">
               <div class="ttl">${esc(r.title)}</div>
               <div class="sub">${esc(r.author || "Autor unbekannt")}</div>

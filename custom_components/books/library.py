@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date, datetime, time
 import re
 from typing import Any
 from uuid import uuid4
@@ -97,6 +97,23 @@ class Book:
     def as_json(self) -> dict[str, Any]:
         """Für das Panel, mit berechnetem Fortschritt."""
         return {**asdict(self), "progress": self.progress, "cover_url": self.cover_display}
+
+def _local_date(iso: str) -> date:
+    return dt_util.as_local(datetime.fromisoformat(iso)).date()
+
+
+def _date_to_iso(value: str) -> str | None:
+    """Datumstext in einen Zeitstempel mittags (Ortszeit) umwandeln. "" = löschen."""
+    if not value:
+        return None
+    parsed = dt_util.parse_date(value[:10])
+    if parsed is None:
+        raise ServiceValidationError(f"Ungültiges Datum: {value}")
+    if parsed > dt_util.now().date():
+        raise ServiceValidationError("Das Datum darf nicht in der Zukunft liegen.")
+    noon = datetime.combine(parsed, time(12, 0), tzinfo=dt_util.DEFAULT_TIME_ZONE)
+    return dt_util.as_utc(noon).isoformat()
+
 
 _DNB_COVER = re.compile(r"^https://portal\.dnb\.de/opac/mvb/cover\?isbn=(\d{13}|\d{9}[\dXx])$")
 
@@ -319,6 +336,39 @@ class BookLibrary:
             book.notes = notes
         self._changed()
 
+    @callback
+    def set_dates(
+        self,
+        book: Book,
+        *,
+        started: str | None = None,
+        finished: str | None = None,
+    ) -> None:
+        """„Begonnen am“ und „Beendet am“ setzen. None = unverändert, "" = löschen.
+
+        Erwartet Datumstexte wie 2026-12-16 und speichert mittags (Ortszeit), damit die
+        Zeitzone das Datum nicht verschiebt.
+        """
+        new_started = book.started if started is None else _date_to_iso(started)
+        new_finished = book.finished if finished is None else _date_to_iso(finished)
+        if finished == "" and book.status == STATUS_READ:
+            raise ServiceValidationError(
+                "Bei gelesenen Büchern braucht es ein „Beendet am“."
+            )
+        if finished and book.status != STATUS_READ:
+            raise ServiceValidationError(
+                "„Beendet am“ gibt es nur bei gelesenen Büchern."
+            )
+        if new_started and new_finished and _local_date(new_started) > _local_date(
+            new_finished
+        ):
+            raise ServiceValidationError(
+                "„Begonnen am“ darf nicht nach „Beendet am“ liegen."
+            )
+        book.started = new_started
+        book.finished = new_finished
+        self._changed()
+
     def _apply_status(self, book: Book, status: str, initial: bool = False) -> None:
         now = dt_util.utcnow().isoformat()
         if not initial and book.status == status:
@@ -329,8 +379,7 @@ class BookLibrary:
             book.started = now
         if status == STATUS_READ:
             book.finished = now
-            if not book.started:
-                book.started = now
+            # Ohne vorheriges „Lese gerade“ bleibt der Beginn unbekannt (statt = Ende).
             if book.total:
                 book.current_page = book.total
         elif book.finished and status != STATUS_READ:

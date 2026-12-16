@@ -23,10 +23,12 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from .covers import CoverView
+from .covers import CoverView, async_get_cover, local_url, valid_isbn
 from .const import (
     ATTR_AUTHOR,
     ATTR_BOOK,
+    ATTR_FINISHED,
+    ATTR_STARTED,
     ATTR_DURATION,
     ATTR_FORMAT,
     ATTR_ISBN,
@@ -44,6 +46,7 @@ from .const import (
     SERVICE_ADD_BOOK,
     SERVICE_RATE,
     SERVICE_SET_FORMAT,
+    SERVICE_SET_DATES,
     SERVICE_SET_PAGE,
     SERVICE_SET_STATUS,
     STATUS_WANT,
@@ -88,6 +91,13 @@ SET_STATUS_SCHEMA = vol.Schema(
 )
 SET_FORMAT_SCHEMA = vol.Schema(
     {vol.Required(ATTR_BOOK): cv.string, vol.Required(ATTR_FORMAT): vol.In(FORMATS)}
+)
+SET_DATES_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_BOOK): cv.string,
+        vol.Optional(ATTR_STARTED): vol.Any("", cv.string),
+        vol.Optional(ATTR_FINISHED): vol.Any("", cv.string),
+    }
 )
 SET_PAGE_SCHEMA = vol.Schema(
     {
@@ -146,6 +156,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         library.set_page(book, call.data[ATTR_PAGE])
         return {"book": book.as_dict()}
 
+    async def set_dates(call: ServiceCall) -> ServiceResponse:
+        library = get_library(hass)
+        book = library.find(call.data[ATTR_BOOK])
+        library.set_dates(
+            book,
+            started=call.data.get(ATTR_STARTED),
+            finished=call.data.get(ATTR_FINISHED),
+        )
+        return {"book": book.as_dict()}
+
     async def rate(call: ServiceCall) -> ServiceResponse:
         library = get_library(hass)
         book = library.find(call.data[ATTR_BOOK])
@@ -158,6 +178,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_SET_STATUS, set_status, SET_STATUS_SCHEMA),
         (SERVICE_SET_FORMAT, set_format, SET_FORMAT_SCHEMA),
         (SERVICE_SET_PAGE, set_page, SET_PAGE_SCHEMA),
+        (SERVICE_SET_DATES, set_dates, SET_DATES_SCHEMA),
         (SERVICE_RATE, rate, RATE_SCHEMA),
     ):
         hass.services.async_register(
@@ -177,7 +198,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> boo
         hass.config_entries.async_update_entry(entry, title=APP_NAME)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_create_background_task(
-        hass, _async_backfill_pages(hass, library), f"{DOMAIN}_backfill_pages"
+        hass, _async_backfill(hass, library), f"{DOMAIN}_backfill"
     )
     if hass.http is not None and PANEL_URL_PATH not in hass.data.get(
         frontend.DATA_PANELS, {}
@@ -197,16 +218,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> boo
     return True
 
 
-async def _async_backfill_pages(hass: HomeAssistant, library: BookLibrary) -> None:
-    """Seitenzahl bei vorhandenen Büchern nachtragen, damit der Fortschrittsbalken geht."""
+async def _async_backfill(hass: HomeAssistant, library: BookLibrary) -> None:
+    """Fehlende Seitenzahlen und Cover bei vorhandenen Büchern nachtragen."""
     for book in list(library.books):
-        if book.pages or book.format == FORMAT_AUDIOBOOK:
-            continue
-        pages = await async_find_pages(
-            hass, book.isbn, book.title, book.author, library.google_api_key
-        )
-        if pages and not book.pages:
-            library.update(book, pages=pages)
+        changed = {}
+        if not book.pages and book.format != FORMAT_AUDIOBOOK:
+            pages = await async_find_pages(
+                hass, book.isbn, book.title, book.author, library.google_api_key
+            )
+            if pages and not book.pages:
+                changed["pages"] = pages
+        if not book.cover_url and book.isbn and valid_isbn(book.isbn):
+            if await async_get_cover(hass, book.isbn):
+                changed["cover_url"] = local_url(book.isbn)
+        if changed:
+            library.update(book, **changed)
         await asyncio.sleep(1)
 
 

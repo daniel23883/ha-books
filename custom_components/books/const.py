@@ -45,6 +45,9 @@ ATTR_DURATION: Final = "duration_minutes"
 SERVICE_ADD_BOOK: Final = "add_book"
 SERVICE_SET_STATUS: Final = "set_status"
 SERVICE_SET_PAGE: Final = "set_page"
+SERVICE_SET_DATES: Final = "set_dates"
+ATTR_STARTED: Final = "started"
+ATTR_FINISHED: Final = "finished"
 SERVICE_RATE: Final = "rate"
 SERVICE_SET_FORMAT: Final = "set_format"
 
@@ -58,6 +61,6 @@ OPEN_LIBRARY_ISBN_COVER_URL: Final = "https://covers.openlibrary.org/b/isbn/{isb
 COVER_VIEW_URL: Final = "/api/books_cover/{isbn}"
 OPEN_LIBRARY_SEARCH_URL: Final = "https://openlibrary.org/search.json"
 OPEN_LIBRARY_COVER_URL: Final = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-USER_AGENT: Final = "HomeAssistant-Books/0.8.1 (+https://www.home-assistant.io)"
+USER_AGENT: Final = "HomeAssistant-Books/0.8.2 (+https://www.home-assistant.io)"
 
 CONF_GOOGLE_API_KEY: Final = "google_books_api_key"
