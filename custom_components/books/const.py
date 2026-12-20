@@ -64,6 +64,6 @@ OPEN_LIBRARY_ISBN_COVER_URL: Final = "https://covers.openlibrary.org/b/isbn/{isb
 COVER_VIEW_URL: Final = "/api/books_cover/{isbn}?v=2"
 OPEN_LIBRARY_SEARCH_URL: Final = "https://openlibrary.org/search.json"
 OPEN_LIBRARY_COVER_URL: Final = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-USER_AGENT: Final = "HomeAssistant-Books/0.9.2 (+https://www.home-assistant.io)"
+USER_AGENT: Final = "HomeAssistant-Books/0.9.3 (+https://www.home-assistant.io)"
 
 CONF_GOOGLE_API_KEY: Final = "google_books_api_key"
