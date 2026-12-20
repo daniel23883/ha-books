@@ -1,9 +1,15 @@
 # Bücherschaf für Home Assistant
 
-**Bücherschaf** verwaltet deine Bücher direkt in Home Assistant: vier Leselisten, Lesefortschritt,
-Bewertungen und eine kleine Lesestatistik. Autor, Seitenzahl und Cover kommen
-automatisch von [Google Books](https://books.google.com), [Open Library](https://openlibrary.org) und der [Deutschen Nationalbibliothek](https://www.dnb.de), deutsche Ausgaben zuerst. Alle Daten bleiben lokal
-in Home Assistant gespeichert.
+Diese Integration richtet sich an alle, die eine einfache, übersichtliche Buchverwaltung haben
+möchten und bei denen Home Assistant bereits läuft. Es ist keine zusätzliche App oder Ähnliches
+erforderlich: Du benutzt einfach die Home-Assistant-Companion-App.
+
+**Bücherschaf** verwaltet deine Bücher direkt in Home Assistant: fünf Listen (von der Wunschliste
+bis „Gelesen“), Lesefortschritt, Bewertungen und eine kleine Lesestatistik. Autor, Seitenzahl und
+Cover kommen automatisch von [Google Books](https://books.google.com),
+[Open Library](https://openlibrary.org) und der
+[Deutschen Nationalbibliothek](https://www.dnb.de), deutsche Ausgaben zuerst. Alle Daten bleiben
+lokal in Home Assistant gespeichert.
 
 ## Funktionen
 
@@ -11,13 +17,17 @@ in Home Assistant gespeichert.
 - **Hörbuch-Dauer:** Bei Hörbüchern wird die Laufzeit bei Audible (deutscher Marktplatz) gesucht und
   eingetragen, oder du gibst sie von Hand ein. Fortschritt und Statistik nutzen die Dauer.
 - **Deutsche Cover:** Für deutsche Ausgaben wird, wenn vorhanden, das Cover der Deutschen
-  Nationalbibliothek genommen.
+  Nationalbibliothek genommen (Home Assistant holt es selbst ab, siehe „Cover“ unten).
+- **Wunschliste** für Bücher, die du noch nicht besitzt, getrennt von der Statistik.
+- **Lenny**, das Bücherschaf, freut sich mit dir über jedes ausgelesene Buch.
 - **Format pro Buch:** Papierbuch, E-Book oder Hörbuch (bei Hörbüchern zählt der Fortschritt in Minuten).
 - **Lesestatistik** im Panel: Bücher und Seiten pro Monat oder Jahr, Ø Bewertung, Ø Lesedauer,
   Verteilung nach Format und Bewertung, filterbar nach Jahr und Format.
 - **Eigener Menüpunkt „Bücherschaf“ in der Seitenleiste** mit Regalansicht, Cover-Kacheln,
   Suche mit Trefferliste und Buchdetails (Status, Seite, Sterne, Notizen).
 - **Einrichtung über die Oberfläche**, ganz ohne YAML.
+- **Datum und Umfang pro Buch:** „Begonnen am“, „Beendet am“ und „Seiten gesamt“ lassen sich in
+  den Details eintragen.
 - **Fünf Listen als To-do-Listen:** „Wunschliste“, „Ungelesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“.
 - **Buch per ISBN oder Titel hinzufügen**, einfach in eine Liste tippen oder per Service.
 - **Lesefortschritt:** aktuelle Seite eintragen, der Sensor zeigt die Prozent.
@@ -32,6 +42,11 @@ in Home Assistant gespeichert.
 3. „Bücherschaf“ herunterladen und Home Assistant neu starten.
 4. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Bücherschaf**.
 
+Voraussetzung ist Home Assistant 2025.8.0 oder neuer.
+
+**Aktualisieren:** In HACS das Update laden, Home Assistant neu starten und die Seite oder die
+Companion-App neu laden.
+
 > HACS kann nur öffentliche Repositories installieren.
 
 Manuell: Ordner `custom_components/books` nach `config/custom_components/` kopieren
@@ -44,7 +59,8 @@ und neu starten.
 Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Panel stehen Logo, Name und die installierte Version:
 
 - **Oben** siehst du das aktuelle Buch mit Fortschrittsbalken, die Bücher und Seiten
-  dieses Jahres und alle gelesenen Seiten.
+  dieses Jahres und alle gelesenen Seiten. Ist die Gesamtseitenzahl unbekannt, gibt es keinen
+  Balken, sondern den Hinweis „Seitenzahl unbekannt“ mit einem Link zum Eintragen.
 - **Reiter** für „Wunschliste“, „Ungelesen“, „Lese gerade“, „Gelesen“ und „Abgebrochen“ zeigen
   deine Bücher als Cover-Kacheln. Sobald du Hörbücher hast, heißen sie „Ungelesen/Ungehört“,
   „Lese/Höre gerade“ und „Gelesen/Gehört“, und ein Formatfilter darüber passt die Begriffe an
@@ -62,15 +78,13 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   (oder per Tipp).
 - **Zurück-Taste (Android):** Ist ein Fenster (Hinzufügen, Details) offen, schließt „Zurück“ das
   Fenster, statt die Seite zu verlassen.
-- „Beendet am“ ist optional. Gelesene Bücher ohne Datum zählen in der Statistik unter „Alle Jahre“.
 - **Buch hinzufügen:** Titel, Autor oder ISBN eintippen, die Suche startet von selbst.
   Deutsche Ausgaben stehen oben (oder „Alle Sprachen“ wählen). Ein Klick wählt
   einen Treffer aus, ein zweiter Klick wählt ihn wieder ab. Format und Liste stellst du direkt
   unter dem gewählten Buch ein, sie gelten für genau dieses Buch. „Nur mit Titel anlegen“ legt ein
   Papierbuch unter „Ungelesen“ an. Die Auswahl bleibt beim
   Weitersuchen erhalten, erst „N Bücher hinzufügen“ legt alle gewählten Bücher an.
-  Bücher, die du schon hast, sind markiert. Ohne Treffer geht es
-  auch nur mit dem Titel.
+  Bücher, die du schon hast, sind markiert.
 - **Statistik:** Oben rechts zwischen „Regal“ und „Statistik“ umschalten. Jahr und Format
   lassen sich filtern. Seiten und Bücher werden nach dem Monat des Abschlusses gezählt,
   Hörbücher zählen nicht bei den Seiten, sondern als Hörzeit.
@@ -89,11 +103,15 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   „Hinzugefügt am“ bleibt davon getrennt. „Begonnen am“ füllt sich beim ersten „Lese gerade“
   von selbst, du kannst es jederzeit ändern (nicht in der Zukunft und nicht nach dem Ende).
   Setzt du ein Buch direkt auf „Gelesen“, bleibt der Beginn leer, bis du ihn einträgst.
+  „Beendet am“ ist optional. Gelesene Bücher ohne Datum zählen in der Statistik nur unter
+  „Alle Jahre“.
 - **Seitenzahl:** Sie kommt bevorzugt aus dem Katalog der Deutschen Nationalbibliothek (genau
   die Ausgabe zur ISBN), sonst aus Open Library und Google Books. Fehlt sie trotzdem, trägst du
   sie in den Details bei „Seiten gesamt“ ein. Ohne Seitenzahl gibt es keinen Fortschrittsbalken.
-- **Cover** holt Home Assistant selbst und liefert sie unter `/api/books_cover/<ISBN>` aus. Lädt
-  ein Cover einmal nicht, zeigt das Panel den Titel als Platzhalter.
+- **Cover:** Die Cover der Deutschen Nationalbibliothek (und die Ausweichquelle Open Library per
+  ISBN) holt Home Assistant selbst ab und liefert sie unter `/api/books_cover/<ISBN>` aus, weil
+  die DNB Browser-Anfragen abweist. Cover von Google Books und Open Library lädt dein Browser
+  direkt von dort. Lädt ein Cover einmal nicht, zeigt das Panel den Titel als Platzhalter.
 
 Die To-do-Listen, Sensoren und Services unten funktionieren weiterhin für
 Automationen, Dashboards und Assist.
@@ -108,7 +126,8 @@ Automationen, Dashboards und Assist.
 | Gelesen | Haken entfernen schiebt es zurück nach „Lese gerade“ |
 | Abgebrochen | Buch wandert wieder nach „Lese gerade“ |
 
-Ein neuer Eintrag in einer Liste wird als ISBN oder Titel bei Open Library gesucht.
+Ein neuer Eintrag in einer Liste wird als ISBN oder Titel gesucht (Google Books, Open Library und
+Deutsche Nationalbibliothek, wie bei der Buchsuche unten).
 Ein Eintrag umbenennen ändert den Titel, löschen entfernt das Buch.
 
 ### Services
@@ -163,11 +182,16 @@ Alle Services geben das Buch als Antwort zurück (`response_variable`).
 | Sensor | Inhalt |
 | --- | --- |
 | Bücher dieses Jahr | Anzahl der im laufenden Jahr beendeten Bücher, Titel als Attribut |
-| Aktuelles Buch | Titel des zuletzt begonnenen Buchs, Cover als Bild, Seite und Autor als Attribute |
+| Aktuelles Buch | Titel des Buchs in „Lese gerade“, das zuletzt in diesen Status gewechselt ist, Cover als Bild, Seite und Autor als Attribute |
 | Lesefortschritt | Prozent des aktuellen Buchs, alle angefangenen Bücher als Attribut |
 | Seiten gesamt | Gelesene Seiten aller Bücher |
 
 ### Beispiel: Fortschritt per Assist-Satz
+
+Die Entitäts-IDs hängen vom Namen bei der Einrichtung ab. In neuen Installationen heißen sie
+zum Beispiel `sensor.bucherschaf_aktuelles_buch`, in älteren Installationen noch
+`sensor.bucher_…` (Home Assistant ändert bestehende IDs beim Umbenennen nicht). Die richtige ID
+findest du unter **Einstellungen → Geräte & Dienste → Bücherschaf**.
 
 ```yaml
 automation:
@@ -201,9 +225,10 @@ pytest
 
 ## Datenquellen
 
-Google Books und Open Library (Buchdaten), Deutsche Nationalbibliothek (deutsche Titel und Cover),
-Audible (Hörbuch-Laufzeit). Es werden nur Titel, Autor und ISBN der Bücher abgefragt, die du
-suchst oder hinzufügst. Wenn eine Quelle nicht erreichbar ist, läuft alles mit den
+Google Books und Open Library (Buchdaten), Deutsche Nationalbibliothek (deutsche Titel, Seitenzahl
+und Cover), Audible (Hörbuch-Laufzeit). Abgefragt werden nur Suchbegriff, Titel, Autor und ISBN
+der Bücher, die du suchst oder hinzufügst. Home Assistant holt DNB- und Open-Library-Cover per
+ISBN ab. Wenn eine Quelle nicht erreichbar ist, läuft alles mit den
 übrigen weiter.
 
 ## Lizenz
