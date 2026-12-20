@@ -51,6 +51,9 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   („Ungehört“, „Höre gerade“, „Gehört“). Im Detailfenster stehen die Begriffe passend zum
   Format des Buchs. Intern bleiben es immer dieselben fünf Status (`wishlist`, `want_to_read`,
   `reading`, `read`, `abandoned`), Services und Sensoren ändern sich dadurch nicht.
+- **Sortierung:** „Wunschliste“ und „Ungelesen/Ungehört“ alphabetisch nach Titel, alle anderen Reiter
+  nach Datum absteigend („Gelesen“ nach „Beendet am“, „Lese gerade“ und „Abgebrochen“ nach dem
+  Statuswechsel). Die To-do-Listen sortieren genauso.
 - **Wunschliste** ist für Bücher, die du noch nicht besitzt. Sie hat einen eigenen Reiter, zählt
   nicht in die Statistik und hat keinen Shop-Link. Per Statuswechsel (zum Beispiel auf
   „Ungelesen“) kommt ein Buch ins Regal.

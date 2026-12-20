@@ -69,3 +69,28 @@ async def test_ws_add_keeps_chosen_format(hass, setup_entry, hass_ws_client, aio
         res = await ws.receive_json()
         assert res["success"] and res["result"]["book"]["format"] == fmt
         assert res["result"]["book"]["status"] == "wishlist"
+
+
+async def test_todo_lists_sorted(hass, setup_entry):
+    lib = setup_entry.runtime_data
+    for title in ("Zebra", "apfel", "Ärger", "Mango"):
+        lib.add(title=title, status="want_to_read")
+    a = lib.add(title="Alt", status="reading")
+    b = lib.add(title="Neu", status="reading")
+    a.status_changed, b.status_changed = "2026-01-01T00:00:00+00:00", "2026-06-01T00:00:00+00:00"
+    old = lib.add(title="Älter", status="read")
+    new = lib.add(title="Neuer", status="read")
+    old.finished, new.finished = "2025-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00"
+    lib._changed()
+    await hass.async_block_till_done()
+
+    async def titles(entity):
+        res = await hass.services.async_call(
+            "todo", "get_items", {"entity_id": entity}, blocking=True, return_response=True
+        )
+        return [i["summary"] for i in res[entity]["items"]]
+
+    # alphabetisch, ohne Groß-/Kleinschreibung, Ä wie A (wie im Panel)
+    assert await titles("todo.bucherschaf_ungelesen") == ["apfel", "Ärger", "Mango", "Zebra"]
+    assert await titles("todo.bucherschaf_lese_gerade") == ["Neu", "Alt"]   # neueste zuerst
+    assert await titles("todo.bucherschaf_gelesen") == ["Neuer", "Älter"]   # Beendet am absteigend

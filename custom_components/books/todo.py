@@ -19,11 +19,14 @@ from .const import (
     FORMAT_AUDIOBOOK,
     FORMAT_EBOOK,
     STATUS_READ,
+    STATUS_WANT,
+    STATUS_WISHLIST,
     STATUSES,
     UNCHECK_TRANSITION,
 )
 from .entity import BooksEntity
 from .library import Book, BookLibrary, looks_like_isbn
+from .search import normalize_text
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -89,6 +92,16 @@ class BookListEntity(BooksEntity, TodoListEntity):
         super().__init__(entry, library, status)
         self.status = status
 
+    def _ordered(self, books: list[Book]) -> list[Book]:
+        """Wunschliste und Ungelesen alphabetisch, die übrigen Listen nach Datum absteigend."""
+        if self.status in (STATUS_WISHLIST, STATUS_WANT):
+            return sorted(books, key=lambda b: (normalize_text(b.title), b.id))
+        if self.status == STATUS_READ:
+            key = lambda b: b.finished or ""  # noqa: E731
+        else:
+            key = lambda b: b.status_changed or b.added or ""  # noqa: E731
+        return sorted(books, key=key, reverse=True)
+
     @callback
     def _update_from_library(self) -> None:
         done = self.status == STATUS_READ
@@ -99,7 +112,7 @@ class BookListEntity(BooksEntity, TodoListEntity):
                 description=describe(book) or None,
                 status=TodoItemStatus.COMPLETED if done else TodoItemStatus.NEEDS_ACTION,
             )
-            for book in self.library.by_status(self.status)
+            for book in self._ordered(self.library.by_status(self.status))
         ]
 
     async def async_create_todo_item(self, item: TodoItem) -> None:

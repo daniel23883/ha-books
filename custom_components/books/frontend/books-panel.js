@@ -534,7 +534,10 @@ class BooksPanel extends HTMLElement {
     visible.forEach((b) => counts[b.status]++);
 
     let shelf = visible.filter((b) => b.status === this._tab);
-    if (this._tab === "read") {
+    if (this._tab === "wishlist" || this._tab === "want_to_read") {
+      // Wunschliste und Ungelesen/Ungehört: alphabetisch nach Titel
+      shelf = shelf.sort((a, b) => a.title.localeCompare(b.title, "de", { sensitivity: "base", numeric: true }));
+    } else if (this._tab === "read") {
       shelf = shelf.sort((a, b) => (b.finished || "").localeCompare(a.finished || ""));
     } else if (this._tab === "reading" || this._tab === "abandoned") {
       shelf = shelf.sort((a, b) => (b.status_changed || "").localeCompare(a.status_changed || ""));
