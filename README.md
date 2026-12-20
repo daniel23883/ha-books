@@ -1,8 +1,7 @@
 # Bücherschaf für Home Assistant
 
-Diese Integration ist für alle, die ihre Bücher einfach und übersichtlich verwalten möchten und
-bei denen Home Assistant bereits läuft. Du brauchst keine zusätzliche App, die Home Assistant
-Companion App reicht völlig aus.
+Diese Integration ist für alle, die Home Assistant und die Companion App bereits nutzen und ihre
+Bücher einfach und übersichtlich verwalten möchten, ganz ohne zusätzliche App.
 
 **Bücherschaf** verwaltet deine Bücher direkt in Home Assistant: fünf Listen (von der Wunschliste
 bis „Gelesen“), Lesefortschritt, Bewertungen und eine kleine Lesestatistik. Autor, Seitenzahl und
