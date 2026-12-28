@@ -14,23 +14,6 @@
     }
   },
   "entity": {
-    "todo": {
-      "wishlist": {
-        "name": "Wishlist"
-      },
-      "want_to_read": {
-        "name": "Unread"
-      },
-      "reading": {
-        "name": "Currently reading"
-      },
-      "read": {
-        "name": "Read"
-      },
-      "abandoned": {
-        "name": "Abandoned"
-      }
-    },
     "sensor": {
       "books_this_year": {
         "name": "Books this year"
@@ -193,9 +176,6 @@
     },
     "invalid_rating": {
       "message": "The rating must be between 1 and 5."
-    },
-    "empty_title": {
-      "message": "Please enter a title or an ISBN."
     },
     "not_loaded": {
       "message": "Bücherschaf is not loaded."

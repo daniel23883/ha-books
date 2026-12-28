@@ -14,23 +14,6 @@
     }
   },
   "entity": {
-    "todo": {
-      "wishlist": {
-        "name": "Wunschliste"
-      },
-      "want_to_read": {
-        "name": "Ungelesen"
-      },
-      "reading": {
-        "name": "Lese gerade"
-      },
-      "read": {
-        "name": "Gelesen"
-      },
-      "abandoned": {
-        "name": "Abgebrochen"
-      }
-    },
     "sensor": {
       "books_this_year": {
         "name": "Bücher dieses Jahr"
@@ -193,9 +176,6 @@
     },
     "invalid_rating": {
       "message": "Die Bewertung muss zwischen 1 und 5 liegen."
-    },
-    "empty_title": {
-      "message": "Bitte einen Titel oder eine ISBN eingeben."
     },
     "not_loaded": {
       "message": "Bücherschaf ist nicht geladen."

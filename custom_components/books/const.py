@@ -22,16 +22,6 @@ FORMAT_EBOOK: Final = "ebook"
 FORMAT_AUDIOBOOK: Final = "audiobook"
 FORMATS: Final = (FORMAT_PAPER, FORMAT_EBOOK, FORMAT_AUDIOBOOK)
 
-# Wohin ein Buch wandert, wenn es in einer Liste abgehakt wird.
-CHECK_TRANSITIONS: Final = {
-    STATUS_WISHLIST: STATUS_WANT,
-    STATUS_WANT: STATUS_READING,
-    STATUS_READING: STATUS_READ,
-    STATUS_ABANDONED: STATUS_READING,
-}
-# Wohin ein Buch wandert, wenn der Haken in "Gelesen" entfernt wird.
-UNCHECK_TRANSITION: Final = STATUS_READING
-
 ATTR_BOOK: Final = "book"
 ATTR_ISBN: Final = "isbn"
 ATTR_TITLE: Final = "title"
@@ -64,6 +54,6 @@ OPEN_LIBRARY_ISBN_COVER_URL: Final = "https://covers.openlibrary.org/b/isbn/{isb
 COVER_VIEW_URL: Final = "/api/books_cover/{isbn}?v=2"
 OPEN_LIBRARY_SEARCH_URL: Final = "https://openlibrary.org/search.json"
 OPEN_LIBRARY_COVER_URL: Final = "https://covers.openlibrary.org/b/id/{cover_id}-L.jpg"
-USER_AGENT: Final = "HomeAssistant-Books/0.9.4 (+https://www.home-assistant.io)"
+USER_AGENT: Final = "HomeAssistant-Books/0.10.0 (+https://www.home-assistant.io)"
 
 CONF_GOOGLE_API_KEY: Final = "google_books_api_key"
