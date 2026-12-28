@@ -53,6 +53,7 @@ class Book:
     notes: str = ""
     format: str = FORMAT_PAPER
     duration_minutes: int | None = None
+    page_updated: str | None = None
 
     @property
     def total(self) -> int | None:
@@ -287,6 +288,7 @@ class BookLibrary:
         if book.total and page > book.total:
             page = book.total
         book.current_page = page
+        book.page_updated = dt_util.utcnow().isoformat()
         # „Abgebrochen“ bleibt, auch wenn die Seite geändert wird.
         if book.status not in (STATUS_READING, STATUS_READ, STATUS_ABANDONED) and page > 0:
             self._apply_status(book, STATUS_READING)
@@ -408,11 +410,18 @@ class BookLibrary:
 
     @property
     def current_book(self) -> Book | None:
-        """Das zuletzt begonnene Buch, das gerade gelesen wird."""
+        """Das Buch in „Lese gerade“, bei dem zuletzt etwas passiert ist.
+
+        Es zählt die letzte Seiteneingabe oder der Wechsel nach „Lese gerade“, je nachdem,
+        was später war. So steht auch ein frisch begonnenes Buch ohne Seite oben.
+        """
         reading = self.by_status(STATUS_READING)
         if not reading:
             return None
-        return max(reading, key=lambda b: b.status_changed or b.added)
+        return max(
+            reading,
+            key=lambda b: max(b.page_updated or "", b.status_changed or b.added),
+        )
 
     @property
     def pages_total(self) -> int:

@@ -57,7 +57,8 @@ und neu starten.
 
 Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Panel stehen Logo, Name und die installierte Version:
 
-- **Oben** siehst du das aktuelle Buch mit Fortschrittsbalken, die Bücher und Seiten
+- **Oben** siehst du das aktuelle Buch (zuletzt eine Seite eingetragen oder nach „Lese gerade“
+  verschoben) mit Fortschrittsbalken, die Bücher und Seiten
   dieses Jahres und alle gelesenen Seiten. Ist die Gesamtseitenzahl unbekannt, gibt es keinen
   Balken, sondern den Hinweis „Seitenzahl unbekannt“ mit einem Link zum Eintragen.
 - **Reiter** für „Wunschliste“, „Ungelesen“, „Lese gerade“, „Gelesen“ und „Abgebrochen“ zeigen
@@ -181,7 +182,7 @@ Alle Services geben das Buch als Antwort zurück (`response_variable`).
 | Sensor | Inhalt |
 | --- | --- |
 | Bücher dieses Jahr | Anzahl der im laufenden Jahr beendeten Bücher, Titel als Attribut |
-| Aktuelles Buch | Titel des Buchs in „Lese gerade“, das zuletzt in diesen Status gewechselt ist, Cover als Bild, Seite und Autor als Attribute |
+| Aktuelles Buch | Titel des Buchs in „Lese gerade“, bei dem zuletzt eine Seite eingetragen wurde oder das zuletzt in diesen Status gewechselt ist (das Spätere zählt), Cover als Bild, Seite und Autor als Attribute |
 | Lesefortschritt | Prozent des aktuellen Buchs, alle angefangenen Bücher als Attribut |
 | Seiten gesamt | Gelesene Seiten aller Bücher |
 
