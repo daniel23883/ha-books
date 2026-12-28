@@ -19,7 +19,7 @@ from homeassistant.core import (
     SupportsResponse,
 )
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -59,7 +59,7 @@ from .websocket_api import async_setup as async_setup_websocket
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.TODO]
+PLATFORMS: list[Platform] = [Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PANEL_URL_PATH = "books"
@@ -196,6 +196,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> boo
     entry.runtime_data = library
     if entry.title == LEGACY_TITLE:
         hass.config_entries.async_update_entry(entry, title=APP_NAME)
+    _remove_todo_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_create_background_task(
         hass, _async_backfill(hass, library), f"{DOMAIN}_backfill"
@@ -216,6 +217,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: BooksConfigEntry) -> boo
             require_admin=False,
         )
     return True
+
+
+def _remove_todo_entities(hass: HomeAssistant, entry: BooksConfigEntry) -> None:
+    """To-do-Listen aus Versionen vor 0.10.0 entfernen. Die Bücher bleiben erhalten."""
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == Platform.TODO:
+            registry.async_remove(entity.entity_id)
 
 
 async def _async_backfill(hass: HomeAssistant, library: BookLibrary) -> None:

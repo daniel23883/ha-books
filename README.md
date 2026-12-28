@@ -27,8 +27,8 @@ lokal in Home Assistant gespeichert.
 - **Einrichtung über die Oberfläche**, ganz ohne YAML.
 - **Datum und Umfang pro Buch:** „Begonnen am“, „Beendet am“ und „Seiten gesamt“ lassen sich in
   den Details eintragen.
-- **Fünf Listen als To-do-Listen:** „Wunschliste“, „Ungelesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“.
-- **Buch per ISBN oder Titel hinzufügen**, einfach in eine Liste tippen oder per Service.
+- **Fünf Listen im Panel:** „Wunschliste“, „Ungelesen“, „Lese gerade“, „Gelesen“, „Abgebrochen“.
+- **Buch per ISBN oder Titel hinzufügen**, im Panel oder per Service.
 - **Lesefortschritt:** aktuelle Seite eintragen, der Sensor zeigt die Prozent.
 - **Bewertung** mit 1 bis 5 Sternen.
 - **Sensoren:** Bücher dieses Jahr, aktuelles Buch (mit Cover), Lesefortschritt, Seiten gesamt.
@@ -69,7 +69,7 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   `reading`, `read`, `abandoned`), Services und Sensoren ändern sich dadurch nicht.
 - **Sortierung:** „Wunschliste“ und „Ungelesen/Ungehört“ alphabetisch nach Titel, alle anderen Reiter
   nach Datum absteigend („Gelesen“ nach „Beendet am“, „Lese gerade“ und „Abgebrochen“ nach dem
-  Statuswechsel). Die To-do-Listen sortieren genauso.
+  Statuswechsel).
 - **Wunschliste** ist für Bücher, die du noch nicht besitzt. Sie hat einen eigenen Reiter, zählt
   nicht in die Statistik und hat keinen Shop-Link. Per Statuswechsel (zum Beispiel auf
   „Ungelesen“) kommt ein Buch ins Regal.
@@ -113,22 +113,10 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   die DNB Browser-Anfragen abweist. Cover von Google Books und Open Library lädt dein Browser
   direkt von dort. Lädt ein Cover einmal nicht, zeigt das Panel den Titel als Platzhalter.
 
-Die To-do-Listen, Sensoren und Services unten funktionieren weiterhin für
-Automationen, Dashboards und Assist.
+Die Sensoren und Services unten sind für Automationen, Dashboards und Assist gedacht.
 
-### Listen
-
-| Liste | Abhaken bewirkt |
-| --- | --- |
-| Wunschliste | Buch wandert nach „Ungelesen“ |
-| Ungelesen | Buch wandert nach „Lese gerade“ |
-| Lese gerade | Buch wandert nach „Gelesen“ |
-| Gelesen | Haken entfernen schiebt es zurück nach „Lese gerade“ |
-| Abgebrochen | Buch wandert wieder nach „Lese gerade“ |
-
-Ein neuer Eintrag in einer Liste wird als ISBN oder Titel gesucht (Google Books, Open Library und
-Deutsche Nationalbibliothek, wie bei der Buchsuche unten).
-Ein Eintrag umbenennen ändert den Titel, löschen entfernt das Buch.
+Bis Version 0.9.4 gab es die fünf Listen zusätzlich als To-do-Listen. Ab 0.10.0 werden diese
+Entitäten beim Start entfernt, deine Bücher bleiben unverändert.
 
 ### Services
 
