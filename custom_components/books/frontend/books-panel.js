@@ -598,7 +598,7 @@ class BooksPanel extends HTMLElement {
               <div class="ttl">${esc(b.title)}</div>
               <div class="sub">${esc(b.author || "")}</div>
               ${isAudio(b) && shelfFmt === "all" ? `<div class="sub">${esc(statusLabel(b.status, "audiobook"))}</div>` : ""}
-              ${b.status === "reading" && b.pages ? `<div class="bar"><div style="width:${Math.min(100, Math.max(0, b.progress || 0))}%"></div></div>` : ""}
+              ${b.status === "reading" && totalOf(b) ? `<div class="bar"><div style="width:${Math.min(100, Math.max(0, b.progress || 0))}%"></div></div>` : ""}
               ${b.rating ? `<div class="stars">${stars(b.rating)}</div>` : ""}
             </div>`).join("")}
         </div>`
