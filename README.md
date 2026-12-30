@@ -98,6 +98,11 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   Leer oder bei mehreren Hörbüchern sucht Bücherschaf die Laufzeit automatisch bei Audible. In den Details kannst du die Dauer ändern oder bei Audible zwischen
   mehreren Fassungen wählen (zum Beispiel gekürzt oder ungekürzt). Findet sich nichts,
   bleibt das Feld leer und du kannst es von Hand füllen.
+- **Restzeit:** Ist die Dauer bekannt, zeigt das Detailfenster bei Hörbüchern statt der gehörten
+  Zeit die Restzeit, genau wie unten in der Audible-App. Du trägst sie per Schieberegler oder in
+  Stunden und Minuten ein, Fortschritt und Balken ergeben sich daraus (Dauer minus Restzeit). Bei
+  Restzeit null gilt das Hörbuch als gehört. Ohne bekannte Dauer bleibt es beim bisherigen Feld
+  für die gehörten Minuten.
 - **Ein Klick auf ein Buch** öffnet die Details: Format und Liste wechseln, „Seiten gesamt“,
   „Begonnen am“ und „Beendet am“, Seite per Schieberegler, 1 bis 5 Sterne, Notizen, Löschen.
   „Hinzugefügt am“ bleibt davon getrennt. „Begonnen am“ füllt sich beim ersten „Lese gerade“
