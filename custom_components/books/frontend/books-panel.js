@@ -910,12 +910,25 @@ class BooksPanel extends HTMLElement {
             </div>
             <div class="candidates" id="dur-candidates"></div>
           </div>` : ""}
-          <div class="field">
-            <label><span id="page-label">${audio ? "Bisher gehört (Minuten)" : "Aktuelle Seite"}</span> <span id="pct"></span></label>
+          <div class="field" id="progress-field">
+            ${audio && dur ? `
+            <label>Restzeit <span class="muted" id="heard-info"></span></label>
+            <div class="row">
+              <input type="range" id="rest-range" min="0" max="${dur}" value="${Math.max(0, dur - book.current_page)}">
+            </div>
+            <div class="row dur">
+              <input type="number" id="rest-h" min="0" max="999" placeholder="0" value="${Math.floor(Math.max(0, dur - book.current_page) / 60)}"> <span>Std.</span>
+              <input type="number" id="rest-m" min="0" max="59" placeholder="0" value="${Math.max(0, dur - book.current_page) % 60}"> <span>Min.</span>
+            </div>
+            <div class="error" id="rest-err"></div>
+            ` : `
+            <label>${audio ? "Bisher gehört (Minuten)" : "Aktuelle Seite"} <span id="pct"></span></label>
             <div class="row">
               <input type="range" id="page-range" min="0" max="${max}" value="${book.current_page}">
               <input type="number" id="page-num" min="0" max="${max}" value="${book.current_page}">
             </div>
+            ${audio ? `<div class="muted">Trag die Dauer des Hörbuchs ein, dann kannst du stattdessen die Restzeit eintragen.</div>` : ""}
+            `}
           </div>
           <div class="field">
             <label>Bewertung</label>
@@ -935,22 +948,67 @@ class BooksPanel extends HTMLElement {
       <div class="error" id="err"></div>
     `);
 
+    dlg.dataset.format = book.format;
+    dlg.dataset.hasDuration = audio && dur ? "1" : "0";
     const range = dlg.querySelector("#page-range");
     const num = dlg.querySelector("#page-num");
-    dlg.dataset.format = book.format;
     const showPct = (page) => {
       const b = this._book(id);
       const total = b ? totalOf(b) : 0;
-      dlg.querySelector("#pct").textContent = total
+      const pct = dlg.querySelector("#pct");
+      if (!pct) return;
+      pct.textContent = total
         ? `(${Math.round((Math.min(page, total) / total) * 100)} %${isAudio(b) ? `, ${hm(+page)}` : ""})`
         : (b && isAudio(b) && page ? `(${hm(+page)})` : "");
     };
-    showPct(book.current_page);
-    range.addEventListener("input", () => { num.value = range.value; showPct(+range.value); });
-    num.addEventListener("input", () => { range.value = num.value; showPct(+num.value); });
-    const savePage = () => this._update(id, { page: Math.max(0, parseInt(num.value || "0", 10)) });
-    range.addEventListener("change", savePage);
-    num.addEventListener("change", savePage);
+    if (range) {
+      showPct(book.current_page);
+      range.addEventListener("input", () => { num.value = range.value; showPct(+range.value); });
+      num.addEventListener("input", () => { range.value = num.value; showPct(+num.value); });
+      const savePage = () => this._update(id, { page: Math.max(0, parseInt(num.value || "0", 10)) });
+      range.addEventListener("change", savePage);
+      num.addEventListener("change", savePage);
+    }
+
+    // Restzeit (Hörbuch, Dauer bekannt): der Schieberegler und die Felder zeigen die
+    // Restzeit, nicht die gehörte Zeit. Gehört = Dauer minus Restzeit.
+    const restRange = dlg.querySelector("#rest-range");
+    const restH = dlg.querySelector("#rest-h");
+    const restM = dlg.querySelector("#rest-m");
+    const showHeard = (left) => {
+      const b = this._book(id);
+      const total = b ? totalOf(b) : 0;
+      const heard = dlg.querySelector("#heard-info");
+      if (!heard || !total) return;
+      const page = Math.max(0, total - left);
+      heard.textContent = `Gehört: ${hm(page)} von ${hm(total)} · ${Math.round((Math.min(page, total) / total) * 100)} %`;
+    };
+    const setRest = (left) => {
+      restRange.value = left;
+      restH.value = Math.floor(left / 60);
+      restM.value = left % 60;
+      showHeard(left);
+    };
+    const saveRest = (left) => {
+      const b = this._book(id);
+      const total = b ? totalOf(b) : 0;
+      if (left > total) {
+        dlg.querySelector("#rest-err").textContent = `Die Restzeit ist länger als das Hörbuch (${hm(total)}).`;
+        return;
+      }
+      dlg.querySelector("#rest-err").textContent = "";
+      this._update(id, { page: total - left });
+    };
+    if (restRange) {
+      showHeard(+restRange.value);
+      restRange.addEventListener("input", () => setRest(+restRange.value));
+      restRange.addEventListener("change", () => saveRest(+restRange.value));
+      const fromFields = () =>
+        Math.max(0, parseInt(restH.value || "0", 10)) * 60 + Math.min(59, Math.max(0, parseInt(restM.value || "0", 10)));
+      const applyFields = () => { const left = fromFields(); setRest(left); saveRest(left); };
+      restH.addEventListener("change", applyFields);
+      restM.addEventListener("change", applyFields);
+    }
 
     // Dauer (Hörbuch)
     const durH = dlg.querySelector("#dur-h");
@@ -1064,6 +1122,11 @@ class BooksPanel extends HTMLElement {
     if (format && this.shadowRoot.activeElement !== format) format.value = book.format;
     status?.querySelectorAll("option").forEach((o) => { o.textContent = statusLabel(o.value, book.format); });
 
+    const hasDuration = isAudio(book) && book.duration_minutes ? "1" : "0";
+    if (dlg.dataset.hasDuration !== hasDuration) {
+      this._openDetail(book.id);
+      return;
+    }
     const range = dlg.querySelector("#page-range");
     const num = dlg.querySelector("#page-num");
     if (range && this.shadowRoot.activeElement !== range && this.shadowRoot.activeElement !== num) {
@@ -1075,6 +1138,19 @@ class BooksPanel extends HTMLElement {
       const d = book.duration_minutes || 0;
       durNow.value = d ? Math.floor(d / 60) : "";
       dlg.querySelector("#dur-m").value = d ? d % 60 : "";
+    }
+    const restRange = dlg.querySelector("#rest-range");
+    const restH = dlg.querySelector("#rest-h");
+    const restM = dlg.querySelector("#rest-m");
+    if (restRange && this.shadowRoot.activeElement !== restRange && this.shadowRoot.activeElement !== restH && this.shadowRoot.activeElement !== restM) {
+      const total = totalOf(book);
+      restRange.max = total;
+      const left = Math.max(0, total - book.current_page);
+      restRange.value = left;
+      restH.value = Math.floor(left / 60);
+      restM.value = left % 60;
+      const heard = dlg.querySelector("#heard-info");
+      if (heard && total) heard.textContent = `Gehört: ${hm(book.current_page)} von ${hm(total)} · ${Math.round((Math.min(book.current_page, total) / total) * 100)} %`;
     }
     const sync = (el, value) => {
       if (el && (force || this.shadowRoot.activeElement !== el)) el.value = value;
