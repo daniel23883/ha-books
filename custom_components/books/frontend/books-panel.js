@@ -914,7 +914,7 @@ class BooksPanel extends HTMLElement {
             ${audio && dur ? `
             <label>Restzeit <span class="muted" id="heard-info"></span></label>
             <div class="row">
-              <input type="range" id="rest-range" min="0" max="${dur}" value="${Math.max(0, dur - book.current_page)}">
+              <input type="range" id="rest-range" min="0" max="${dur}" value="${Math.min(dur, book.current_page)}" aria-label="Gehörte Zeit in Minuten">
             </div>
             <div class="row dur">
               <input type="number" id="rest-h" min="0" max="999" placeholder="0" value="${Math.floor(Math.max(0, dur - book.current_page) / 60)}"> <span>Std.</span>
@@ -970,8 +970,8 @@ class BooksPanel extends HTMLElement {
       num.addEventListener("change", savePage);
     }
 
-    // Restzeit (Hörbuch, Dauer bekannt): der Schieberegler und die Felder zeigen die
-    // Restzeit, nicht die gehörte Zeit. Gehört = Dauer minus Restzeit.
+    // Restzeit (Hörbuch, Dauer bekannt): die Felder zeigen die Restzeit, der
+    // Schieberegler die gehörte Zeit (links Anfang, rechts Ende). Gehört = Dauer minus Restzeit.
     const restRange = dlg.querySelector("#rest-range");
     const restH = dlg.querySelector("#rest-h");
     const restM = dlg.querySelector("#rest-m");
@@ -984,7 +984,7 @@ class BooksPanel extends HTMLElement {
       heard.textContent = `Gehört: ${hm(page)} von ${hm(total)} · ${Math.round((Math.min(page, total) / total) * 100)} %`;
     };
     const setRest = (left) => {
-      restRange.value = left;
+      restRange.value = Math.max(0, +restRange.max - left);
       restH.value = Math.floor(left / 60);
       restM.value = left % 60;
       showHeard(left);
@@ -1000,9 +1000,10 @@ class BooksPanel extends HTMLElement {
       this._update(id, { page: total - left });
     };
     if (restRange) {
-      showHeard(+restRange.value);
-      restRange.addEventListener("input", () => setRest(+restRange.value));
-      restRange.addEventListener("change", () => saveRest(+restRange.value));
+      const fromRange = () => +restRange.max - +restRange.value;
+      showHeard(fromRange());
+      restRange.addEventListener("input", () => setRest(fromRange()));
+      restRange.addEventListener("change", () => saveRest(fromRange()));
       const fromFields = () =>
         Math.max(0, parseInt(restH.value || "0", 10)) * 60 + Math.min(59, Math.max(0, parseInt(restM.value || "0", 10)));
       const applyFields = () => { const left = fromFields(); setRest(left); saveRest(left); };
@@ -1146,7 +1147,7 @@ class BooksPanel extends HTMLElement {
       const total = totalOf(book);
       restRange.max = total;
       const left = Math.max(0, total - book.current_page);
-      restRange.value = left;
+      restRange.value = total - left;
       restH.value = Math.floor(left / 60);
       restM.value = left % 60;
       const heard = dlg.querySelector("#heard-info");

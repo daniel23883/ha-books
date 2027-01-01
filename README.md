@@ -99,8 +99,9 @@ Nach der Einrichtung erscheint links der Menüpunkt **Bücherschaf**. Oben im Pa
   mehreren Fassungen wählen (zum Beispiel gekürzt oder ungekürzt). Findet sich nichts,
   bleibt das Feld leer und du kannst es von Hand füllen.
 - **Restzeit:** Ist die Dauer bekannt, zeigt das Detailfenster bei Hörbüchern statt der gehörten
-  Zeit die Restzeit, genau wie unten in der Audible-App. Du trägst sie per Schieberegler oder in
-  Stunden und Minuten ein, Fortschritt und Balken ergeben sich daraus (Dauer minus Restzeit). Bei
+  Zeit die Restzeit, genau wie unten in der Audible-App. Du trägst sie in Stunden und
+  Minuten ein oder ziehst den Schieberegler auf die gehörte Stelle (links Anfang, rechts Ende).
+  Fortschritt und Balken ergeben sich daraus (Dauer minus Restzeit). Bei
   Restzeit null gilt das Hörbuch als gehört. Ohne bekannte Dauer bleibt es beim bisherigen Feld
   für die gehörten Minuten.
 - **Ein Klick auf ein Buch** öffnet die Details: Format und Liste wechseln, „Seiten gesamt“,
